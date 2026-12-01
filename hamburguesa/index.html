@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hamburguesa en tu mesa</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#f3ede4;font-family:system-ui,sans-serif;color:#2a1a10}
+model-viewer{width:100%;height:78vh;--poster-color:transparent}
+h1{margin:18px 20px 4px;font-size:24px}p{margin:0 20px;color:#6b5646}
+.ar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#e2532b;color:#fff;border:0;border-radius:999px;padding:16px 26px;font-size:18px;font-weight:700;box-shadow:0 8px 24px #0004}
+.alt{display:block;text-align:center;margin:10px 20px 20px;color:#6b5646;font-size:14px}
+</style></head><body>
+<h1>Hamburguesa clásica</h1><p>Toca el botón y apunta la cámara a tu mesa.</p>
+<model-viewer src="hamburguesa.glb"
+ alt="Hamburguesa 3D" ar ar-modes="scene-viewer webxr quick-look" ar-scale="fixed" camera-controls auto-rotate shadow-intensity="1" exposure="1.05" touch-action="pan-y">
+ <button slot="ar-button" class="ar">📷 Ver en mi mesa</button>
+</model-viewer>
+<a class="alt" href="intent://arvr.google.com/scene-viewer/1.0?file=https%3A%2F%2Fcharlis88.github.io%2Flibro-animales%2Fhamburguesa%2Fhamburguesa.glb&mode=ar_only&resizable=false&title=Hamburguesa%20cl%C3%A1sica#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.ar.core;end;">¿No aparece el botón? Toca aquí para abrirla con la cámara (Android)</a>
+</body></html>
