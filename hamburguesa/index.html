@@ -15,4 +15,18 @@ h1{margin:18px 20px 4px;font-size:24px}p{margin:0 20px;color:#6b5646}
  <button slot="ar-button" class="ar">📷 Ver en mi mesa</button>
 </model-viewer>
 <a class="alt" href="intent://arvr.google.com/scene-viewer/1.0?file=https%3A%2F%2Fcharlis88.github.io%2Flibro-animales%2Fhamburguesa%2Fhamburguesa.glb&mode=ar_only&resizable=false&title=Hamburguesa%20cl%C3%A1sica#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.ar.core;end;">¿No aparece el botón? Toca aquí para abrirla con la cámara (Android)</a>
+<div id="st" style="margin:6px 20px;padding:10px 14px;border-radius:12px;background:#fff;font-size:15px">Revisando tu teléfono…</div>
+<a class="alt" href="https://play.google.com/store/apps/details?id=com.google.ar.core">Instalar o actualizar "Google Play Services for AR"</a>
+<script>
+const st=document.getElementById('st'),mv=document.querySelector('model-viewer');
+const ua=navigator.userAgent, inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\//.test(ua);
+function show(t){st.textContent=t}
+mv.addEventListener('load',()=>{
+ if(inApp) show('⚠️ Estás dentro de otra app. Toca los 3 puntitos ⋮ y elige "Abrir en Chrome".');
+ else if(!/Android/.test(ua)) show('Ábrelo en tu teléfono Android para usar la cámara.');
+ else show('✅ Listo. Toca el botón naranja "Ver en mi mesa".');
+});
+mv.addEventListener('ar-status',e=>{ if(e.detail.status==='failed') show('❌ No se pudo abrir la cámara. Instala "Google Play Services for AR" con el enlace de abajo y vuelve a intentar.'); });
+document.querySelector('.ar').addEventListener('click',()=>show('Abriendo la cámara… si no pasa nada en 5 segundos, instala "Google Play Services for AR" (enlace de abajo).'));
+</script>
 </body></html>
