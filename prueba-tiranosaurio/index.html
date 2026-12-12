@@ -19,6 +19,13 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 #ov .it{font-size:26px;padding:8px 12px}#ov .it.on{background:#ffe28a;box-shadow:0 0 0 3px #f2b01e}
 #ov #salir{background:#e2532b;color:#fff}
 #pad{position:absolute;inset:0;pointer-events:none;touch-action:none}
+#hpwrap{position:absolute;top:calc(74px + env(safe-area-inset-top));left:12px;display:none;align-items:center;gap:6px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:999px;font-size:20px}
+#hpbar{width:150px;height:12px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden}#hp{height:100%;width:100%;background:linear-gradient(90deg,#3ddc4a,#b8f53d);transition:width .35s,background .35s}
+#hpwrap.hit{animation:hpshake .35s}@keyframes hpshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:300 44px system-ui;color:rgba(255,255,255,.85);text-shadow:0 0 4px #000;display:none}
+#win{position:absolute;left:16px;right:16px;top:32%;display:none;flex-direction:column;align-items:center;gap:14px;pointer-events:auto}
+#win .t{font:900 28px system-ui;text-align:center;color:#ffe28a;text-shadow:0 3px 8px #000;background:rgba(0,0,0,.45);padding:14px 18px;border-radius:18px}
+#ov #revive{background:#ffe28a;color:#2b1a05;font-size:19px;padding:14px 22px}
 #mic{position:absolute;top:calc(80px + env(safe-area-inset-top));right:12px;display:none;align-items:center;gap:6px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:999px;font-size:20px}#micbar{width:70px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}#miclv{height:100%;width:0;background:#7CFC7C}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
@@ -34,6 +41,9 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 </div>
 <div id="ov">
   <div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div>
+  <div id="hpwrap"><span>🦖</span><div id="hpbar"><div id="hp"></div></div></div>
+  <div id="cross">+</div>
+  <div id="win"><div class="t">🏆 ¡Venciste al tiranosaurio!</div><button id="revive">🔄 Revivirlo</button></div>
   <div id="mic"><span>🎤</span><div id="micbar"><div id="miclv"></div></div></div>
   <div id="pad"></div>
   <div class="bar" id="bar">
@@ -74,11 +84,11 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0.8,0.02,0);dino.add(shadow);
 let groundY=0;
 
 // ================= modelo y esqueleto =================
-let Bn={},morphs=[],arRoot,MS=1,ready=false;const legs={};
+let Bn={},morphs=[],arRoot,MS=1,ready=false,model=null;const legs={};const fall=new THREE.Group();dino.add(fall);
 new GLTFLoader().load('tiranosaurio_camina.glb',g=>{
-  dino.add(g.scene);
+  fall.add(g.scene);
   g.scene.traverse(o=>{if(o.isBone)Bn[o.name]=o;if(o.morphTargetInfluences)morphs.push(o);if(o.isMesh)o.frustumCulled=false});
-  arRoot=g.scene.getObjectByName('ar_root');dino.updateMatrixWorld(true);
+  model=g.scene;arRoot=g.scene.getObjectByName('ar_root');dino.updateMatrixWorld(true);
   MS=V().setFromMatrixScale(arRoot.matrixWorld).x;
   for(const L of ['A','B']){
     const p=n=>Bn[n+L].getWorldPosition(V());
@@ -142,7 +152,7 @@ const yawOf=v=>Math.atan2(-v.z,v.x)/D2R, pitchOf=v=>Math.atan2(-v.y,Math.hypot(v
 const fwd=()=>V(Math.cos(dino.rotation.y),0,-Math.sin(dino.rotation.y));
 
 // ================= estado =================
-const S={t:0,state:'idle',st:0,timer:2,target:V(),C:V(),speed:0,turn:0,low:0,near:0,yaw:0,pitch:0,phase:0,breathN:0,
+const S={hp:100,dead:false,fallT:0,fallSide:1,landed:false,reviveT:-1,t:0,state:'idle',st:0,timer:2,target:V(),C:V(),speed:0,turn:0,low:0,near:0,yaw:0,pitch:0,phase:0,breathN:0,
   blinkAt:2,blink:-1,shut:0,sniff:-1,bob:0,tailPh:0,walk:0,lastStep:'B',lastLand:0,lookAt:null,lookUntil:0,
   nextRumble:rnd(18,30),rumble:-1,shake:-1,shakeSide:1,jerk:0,tense:0,nextAirSniff:rnd(8,14),ballRef:null,glanceAt:rnd(8,14),pushed:false};
 const camW=V(),headW=V(),pelW=V(),snoutW=V();
@@ -169,7 +179,7 @@ function behave(dt){
   S.near+=(ss(11,3,Math.hypot(camW.x-headW.x,camW.z-headW.z))-S.near)*Math.min(1,dt*0.8);
   let ws=0,wt=0,wl=0;S.lookAt=null;
   const called=listen();
-  if(called&&!['hurt','called','greet'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2.5)}
+  if(called&&!S.dead&&!['hurt','called','greet'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2.5)}
   const childG=V(camW.x,groundY,camW.z);
   switch(S.state){
     case 'idle':
@@ -308,6 +318,9 @@ function colliders(){
 }
 function hitDino(it,part,n){
   if(it.hit)return;it.hit=true;
+  const dmg=it.type==='piedra'?(part==='head'?12:5):it.type==='botella'?(part==='head'?20:9):0;
+  if(dmg&&!S.dead){S.hp=Math.max(0,S.hp-dmg);hpUI(true);if(S.hp<=0){if(it.type==='botella'){shatter(it.pos.clone(),it.vel);kill(it)}else play('golpe',1.2);die();return}}
+  if(S.dead){if(it.type==='botella'){shatter(it.pos.clone(),it.vel);kill(it)}else play(it.type==='piedra'?'golpe':'rebote',0.6);return}
   if(it.type==='botella'){shatter(it.pos.clone(),it.vel);kill(it)}
   else if(it.type==='piedra')play('golpe',part==='head'?1.2:0.8,part==='head'?1:0.85);
   else play('rebote',0.8);
@@ -338,7 +351,7 @@ function physics(dt){
     it.sh.position.set(it.pos.x,groundY+0.01,it.pos.z);it.sh.material.opacity=clamp(1-(it.pos.y-groundY)/3,0.15,1);
     const sp=it.vel.length();it.rest=(sp<0.25&&it.pos.y<groundY+it.r+0.02)?it.rest+dt:0;
     // la pelota quieta: va a buscarla (si no quedó pegada al niño)
-    if(it.type==='pelota'&&it===S.ballRef&&it.rest>0.4&&['idle','walk','watchball'].includes(S.state)&&Math.hypot(it.pos.x-camW.x,it.pos.z-camW.z)>4)setState('fetch');
+    if(it.type==='pelota'&&it===S.ballRef&&it.rest>0.4&&!S.dead&&['idle','walk','watchball'].includes(S.state)&&Math.hypot(it.pos.x-camW.x,it.pos.z-camW.z)>4)setState('fetch');
     if(it.type==='piedra'&&it.age>14){kill(it)}
     if(Math.hypot(it.pos.x-S.C.x,it.pos.z-S.C.z)>60)kill(it);
   }
@@ -347,12 +360,49 @@ function physics(dt){
     s.m.rotation.x+=s.w.x*dt;s.m.rotation.y+=s.w.y*dt;s.m.rotation.z+=s.w.z*dt;if(s.life<0){scene.remove(s.m);shards.splice(i,1)}}
 }
 
+// ================= energía, derrota =================
+function hpUI(hit){const el=$('hp');el.style.width=S.hp+'%';el.style.background=S.hp>55?'linear-gradient(90deg,#3ddc4a,#b8f53d)':S.hp>25?'linear-gradient(90deg,#f2b01e,#ffe28a)':'linear-gradient(90deg,#e2322b,#ff7a4a)';
+  if(hit){const w=$('hpwrap');w.classList.remove('hit');void w.offsetWidth;w.classList.add('hit')}}
+function die(){
+  S.dead=true;S.fallT=-1.3;S.speed=0;S.turn=0;S.rumble=-1;S.landed=false;setState('dead');S.shut=0;
+  play('rugido_cerrado1',1.2,0.8);buzz([300,80,300,80,600]);msg('¡Lo estás venciendo!…',2);
+  const s=Math.sign(local(camW).z)||1;S.fallSide=-s;
+  fall.position.set(0,0,S.fallSide*0.9);model.position.set(0,0,-S.fallSide*0.9);
+}
+function revive(){S.landed=false;$('win').style.display='none';S.reviveT=0;msg('Se está levantando…',2.5)}
+$('revive').onclick=e=>{e.stopPropagation();revive()};
+function deadPose(dt){
+  const t=S.t;let g;
+  if(S.reviveT>=0){S.reviveT+=dt;const u=1-ease(clamp(S.reviveT/2.2,0,1));fall.rotation.x=S.fallSide*84*D2R*u;g=u;
+    if(S.reviveT>2.3){S.reviveT=-1;S.dead=false;S.hp=100;hpUI();fall.rotation.x=0;fall.position.set(0,0,0);model.position.set(0,0,0);resetFeet();setState('idle',2);startRumble();return}}
+  else{
+    S.fallT+=dt;
+    if(S.fallT<0){const w=Math.sin(t*7)*(1+S.fallT/1.3);fall.rotation.x=S.fallSide*(3+4*w)*D2R}
+    else{const u=clamp(S.fallT/1.15,0,1),a=u*u*u;let ang=84*a;
+      if(S.fallT>1.15){const k=S.fallT-1.15;ang=84-5*Math.sin(Math.min(k,0.6)*Math.PI/0.6)*Math.exp(-k*3)}
+      fall.rotation.x=S.fallSide*ang*D2R;
+      if(!S.landed&&S.fallT>=1.15){S.landed=true;play('pisada1',1.5,0.7);play('pisada2',1.3,0.6);buzz([700,120,400]);
+        setTimeout(()=>{if(S.dead&&S.reviveT<0){$('win').style.display='flex';$('msg').style.display='none'}},1600)}}
+    g=S.landed?1:clamp(S.fallT,0,1);
+  }
+  fall.position.y=0.25*Math.abs(fall.rotation.x)/(84*D2R);
+  setRot(Bn.pelvis,0,0,0);setRot(Bn.chest,0,4*g,0);setRot(Bn.neck,0,10*g,-14*g*S.fallSide);setRot(Bn.head,0,8*g,-10*g*S.fallSide);
+  for(let i=0;i<4;i++)setRot(Bn['tail'+i],0,-2*g,-4*g*S.fallSide);
+  for(const L of ['A','B'])for(const n of ['hip','knee','ankle','ball'])Bn[n+L].quaternion.identity();
+  setRot(Bn.hipA,0,-10*g,0);setRot(Bn.hipB,0,12*g,0);
+  Bn.root.position.y=0;
+  const br=S.landed?Math.max(0,Math.sin(clamp(S.fallT-1.4,0,99)*TAU/2.2))*Math.exp(-Math.max(0,S.fallT-1.4)*0.6):0;
+  for(const m of morphs)m.morphTargetInfluences[0]=br*0.8;
+  Bn.lidL.scale.y=Bn.lidR.scale.y=S.reviveT>=0?Math.max(0.001,g):S.landed?1:(S.fallT<0?0.5:0.8);
+}
+
 // ================= vida =================
 function live(dt){
   if(!ready)return;S.t+=dt;const t=S.t;
   const cam=renderer.xr.isPresenting?renderer.xr.getCamera():camera;cam.getWorldPosition(camW);
   Bn.head.getWorldPosition(headW);Bn.pelvis.getWorldPosition(pelW);
   snoutW.copy(V(0,0,1).applyQuaternion(Bn.head.getWorldQuaternion(Q()))).multiplyScalar(1.3).add(headW);
+  if(S.dead){deadPose(dt);return}
   behave(dt);const near=S.near,low=S.low;
   // respiración (más fuerte cerca, y al estar molesto)
   const agit=Math.max(near,S.state==='hurt'?1:0,S.state==='greet'?0.8:0);
@@ -400,7 +450,8 @@ const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.45,40).rotateX(-Math.PI/2)
 let hitSrc=null,session=null,placed=false;
 const ov=$('ov'),pad=$('pad');
 ov.addEventListener('beforexrselect',e=>{if(placed||e.target.closest('#bar'))e.preventDefault()});
-document.querySelectorAll('#ov .it').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();current=b.dataset.it;document.querySelectorAll('#ov .it').forEach(x=>x.classList.toggle('on',x===b))}));
+document.querySelectorAll('#ov .it').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();current=b.dataset.it;document.querySelectorAll('#ov .it').forEach(x=>x.classList.toggle('on',x===b));
+  if(placed){try{tapThrow(innerWidth/2,innerHeight/2)}catch(err){msg('Error al lanzar: '+err.message,4)}}}));
 $('mover').onclick=e=>{e.stopPropagation();placed=false;pad.style.pointerEvents='none';msg('Apunta al suelo y toca la pantalla para ponerlo en otro lugar.')};
 let sw=null;const ray=new THREE.Raycaster();
 // tocar: lo lanza justo hacia donde tocaste (a su cabeza, a su cuerpo o al suelo). Deslizar también sirve.
@@ -424,7 +475,7 @@ pad.addEventListener('pointerdown',e=>{e.preventDefault();sw={x0:e.clientX,y0:e.
 pad.addEventListener('pointermove',e=>{if(!sw)return;const n=performance.now();if(n-sw.pt>40){sw.x=sw.px;sw.y=sw.py;sw.t=sw.pt;sw.px=e.clientX;sw.py=e.clientY;sw.pt=n}});
 function release(e){if(!sw)return;const n=performance.now(),dt=Math.max(16,n-sw.t)/1000;const vx=(e.clientX-sw.x)/dt,vy=(e.clientY-sw.y)/dt;
   const moved=Math.hypot(e.clientX-sw.x0,e.clientY-sw.y0);
-  if(moved<25)tapThrow(e.clientX,e.clientY);else if(vy<-150||e.clientY<sw.y0-60)throwItem(vx,Math.min(vy,-600));sw=null}
+  if(moved<25){try{tapThrow(e.clientX,e.clientY)}catch(err){msg('Error al lanzar: '+err.message,4)}}else if(vy<-150||e.clientY<sw.y0-60)throwItem(vx,Math.min(vy,-600));sw=null}
 pad.addEventListener('pointerup',release);pad.addEventListener('pointercancel',release);
 $('go').onclick=async()=>{
   if(!mic&&!micAsked&&arOK&&navigator.mediaDevices){micAsked=true;await loadSounds();actx.resume();show('🎤 Dale "Permitir" al micrófono para que pueda escucharte…');await startMic();
@@ -442,8 +493,8 @@ $('go').onclick=async()=>{
     renderer.xr.getCamera().getWorldPosition(camW);const d=camW.clone().sub(dino.position);d.y=0;d.normalize();
     const f=d.applyAxisAngle(ax.y,70*D2R);dino.rotation.set(0,Math.atan2(-f.z,f.x),0);
     setState('idle',2);S.speed=0;S.turn=0;resetFeet();
-    dino.visible=true;placed=true;pad.style.pointerEvents='auto';
-    msg('¡Ahí está! Elige abajo 🪨⚽🍾 y TOCA donde quieras lanzarla (su cabeza, el suelo…). Grítale "¡hey!" para que venga.',8)});
+    dino.visible=true;placed=true;pad.style.pointerEvents='auto';$('hpwrap').style.display='flex';$('cross').style.display='block';hpUI();
+    msg('¡Ahí está! Apunta con la cruz ➕ y toca 🪨 ⚽ o 🍾 para lanzar (o toca la pantalla donde quieras). Grítale "¡hey!" para que venga.',8)});
   session.addEventListener('end',()=>{ov.style.display='none';hitSrc=null;ring.visible=false;placed=false;dino.position.set(0,0,0);dino.rotation.set(0,0,0);groundY=0;S.C.set(0,0,0);
     for(const it of items)kill(it);items.length=0;resetFeet();dino.visible=true;ground.visible=true;
     renderer.setSize(view.clientWidth,view.clientHeight);show('✅ Listo. Toca "Verlo en mi patio" para volver a verlo.')});
