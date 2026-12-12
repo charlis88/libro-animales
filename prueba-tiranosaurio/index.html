@@ -24,7 +24,7 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 #hpwrap.hit{animation:hpshake .35s}@keyframes hpshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #bow{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:180px;transform:translateX(-50%);display:none;filter:drop-shadow(0 2px 4px #0008)}#bow.shot #arrow,#bow.shot #tip{opacity:0}
 #dist{position:absolute;left:0;right:0;top:calc(84px + env(safe-area-inset-top));display:none;justify-content:center;align-items:center;gap:8px;font:800 16px system-ui;text-shadow:0 1px 3px #000;pointer-events:auto}
-#ov #dist button{min-width:0;min-height:0;padding:9px 14px;font-size:15px}#ov #dist button.on{background:#ffe28a;box-shadow:0 0 0 3px #f2b01e}
+#dist{font-size:18px}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:300 44px system-ui;color:rgba(255,255,255,.85);text-shadow:0 0 4px #000;display:none}
 #win{position:absolute;left:16px;right:16px;top:32%;display:none;flex-direction:column;align-items:center;gap:14px;pointer-events:auto}
 #win .t{font:900 28px system-ui;text-align:center;color:#ffe28a;text-shadow:0 3px 8px #000;background:rgba(0,0,0,.45);padding:14px 18px;border-radius:18px}
@@ -45,7 +45,7 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 <div id="ov">
   <div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div>
   <div id="hpwrap"><span>🦖</span><div id="hpbar"><div id="hp"></div></div></div>
-  <div id="dist">Distancia: <button data-d="7">Cerca</button><button data-d="13" class="on">Medio</button><button data-d="20">Lejos</button></div>
+  <div id="dist"></div>
   <div id="cross">+</div>
   <svg id="bow" viewBox="0 0 200 120"><path d="M10 100 Q100 -30 190 100" fill="none" stroke="#7a4a1e" stroke-width="10" stroke-linecap="round"/><path d="M10 100 Q100 -30 190 100" fill="none" stroke="#a8692e" stroke-width="4" stroke-linecap="round"/><polyline id="string" points="12,100 100,100 188,100" fill="none" stroke="#eee" stroke-width="2"/><line id="arrow" x1="100" y1="118" x2="100" y2="20" stroke="#5a3a1a" stroke-width="4"/><polygon id="tip" points="100,8 93,24 107,24" fill="#888"/></svg>
   <div id="win"><div class="t">🏆 ¡Venciste al tiranosaurio!</div><button id="revive">🔄 Revivirlo</button></div>
@@ -428,6 +428,12 @@ function feedUpdate(dt){                                     // devuelve [pitch,
 
 // ================= presa viva: cae, corre, y él la atrapa =================
 let prey=null;
+const preyMark=new THREE.Mesh(new THREE.RingGeometry(0.55,0.75,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a,transparent:true,opacity:0.9}));preyMark.visible=false;scene.add(preyMark);
+function groundAt(cx,cy){                                // punto del suelo donde apunta la pantalla
+  const xc=renderer.xr.isPresenting?renderer.xr.getCamera():camera;const cam=(xc.cameras&&xc.cameras[0])||xc;
+  ray.setFromCamera({x:cx/innerWidth*2-1,y:-(cy/innerHeight)*2+1},cam);const o=ray.ray.origin,d=ray.ray.direction;
+  if(d.y>-0.01)return null;const t=(groundY-o.y)/d.y;if(t<0||t>45)return null;return o.clone().addScaledVector(d,t);
+}
 new GLTFLoader().load('presa.glb',g=>{const B={};g.scene.traverse(o=>{if(o.isBone)B[o.name.slice(2)]=o;if(o.isMesh)o.frustumCulled=false});
   const grp=new THREE.Group();grp.add(g.scene);grp.visible=false;scene.add(grp);
   const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.9).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));sh.position.y=0.015;sh.visible=false;scene.add(sh);
@@ -435,16 +441,16 @@ new GLTFLoader().load('presa.glb',g=>{const B={};g.scene.traverse(o=>{if(o.isBon
   const ang=L=>{const h_=B['hip'+L].position,k=B['knee'+L].position;return Math.atan2(k.z,-k.y)};   // ángulo de reposo del muslo
   const aB=ang('B'),aF=ang('F'),mean=(aB+aF)/2;
   prey={g:grp,B,sh,ms,off:{B:(aB-mean)/D2R,F:(aF-mean)/D2R},state:'off',t:0,ph:0,speed:0,vy:0,head:0}},undefined,()=>{});
-function preyStart(){
+function preyStart(at){
   if(!prey){msg('Cargando al animal…',1.5);return}
   if(S.dead){msg('Ya está vencido… revívelo primero 🔄',2.5);return}
   if(['chase','catch','feed'].includes(S.state)||prey.state!=='off')return;
-  const toKid=V(camW.x-snoutW.x,0,camW.z-snoutW.z);const dk=toKid.length();toKid.normalize().applyAxisAngle(ax.y,rnd(-0.9,0.9));
-  const p=snoutW.clone().addScaledVector(toKid,clamp(dk*0.45,4,7));p.y=groundY+7;
+  if(!at){msg('Apunta al suelo donde quieres que caiga el animal 🎯',2.5);return}
+  const p=at.clone();p.y=groundY+7;preyMark.position.set(at.x,groundY+0.02,at.z);preyMark.visible=true;
   prey.g.position.copy(p);prey.g.rotation.set(0,rnd(0,TAU),0);prey.g.visible=true;prey.sh.visible=true;prey.state='drop';prey.t=0;prey.vy=0;prey.speed=0;prey.g.scale.setScalar(1);
-  msg('¡Cayó un animal! 🦌 Mira lo que hace el tiranosaurio…',2.5);
+  msg('¡Ahí cae el animal! 🦌',2);
 }
-function preyHide(){if(!prey)return;prey.state='off';prey.g.visible=false;prey.sh.visible=false}
+function preyHide(){preyMark.visible=false;if(!prey)return;prey.state='off';prey.g.visible=false;prey.sh.visible=false}
 function preyLegs(dt,run,flail){
   const P=prey;const f=0.6+P.speed*0.8+(flail?3:0);P.ph+=dt*TAU*f;const A=(run?32:flail?40:4)*(flail?1:Math.min(1,P.speed/2.5+0.15));
   for(const [L,o] of [['B',0],['F',Math.PI]]){const s=Math.sin(P.ph+o),c=Math.max(0,Math.sin(P.ph+o+0.9));
@@ -455,7 +461,7 @@ function preyLegs(dt,run,flail){
 }
 function preyUpdate(dt){
   const P=prey;if(!P||P.state==='off')return;P.t+=dt;const g=P.g;
-  if(P.state==='drop'){P.vy-=9.8*dt;g.position.y+=P.vy*dt;if(g.position.y<=groundY){g.position.y=groundY;P.state='look';P.t=0;play('pisada2',0.5,2.2);buzz(60)}preyLegs(dt,false,true)}
+  if(P.state==='drop'){P.vy-=9.8*dt;g.position.y+=P.vy*dt;if(g.position.y<=groundY){g.position.y=groundY;preyMark.visible=false;P.state='look';P.t=0;play('pisada2',0.5,2.2);buzz(60)}preyLegs(dt,false,true)}
   else if(P.state==='look'){P.head=40*Math.sin(P.t*6);preyLegs(dt,false,false);
     if(P.t>0.9){P.state='run';P.t=0;play('alarma',1.2);if(!S.dead&&!['hurt'].includes(S.state)){setState('chase');startRumble()}}}
   else if(P.state==='run'){
@@ -585,10 +591,9 @@ const ghost=new THREE.Group();ghost.visible=false;scene.add(ghost);
  const c=new THREE.Mesh(new THREE.RingGeometry(0.9,1.15,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));ghost.add(c);
  const a=new THREE.Mesh(new THREE.ConeGeometry(0.5,1.4,3).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));a.position.set(7.2,0.05,0);a.scale.z=0.05;ghost.add(a)}
 let wantDist=13;
-document.querySelectorAll('#dist button').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();wantDist=+b.dataset.d;document.querySelectorAll('#dist button').forEach(x=>x.classList.toggle('on',x===b))}));
 const gp=V();function ghostPlace(hit){
   const c=(renderer.xr.getCamera()).getWorldPosition(V());const d=V(hit.x-c.x,0,hit.z-c.z);const L=d.length();d.normalize();
-  gp.copy(hit);if(L<wantDist)gp.addScaledVector(d,wantDist-L);
+  gp.copy(hit);$('dist').textContent='📏 A '+Math.round(L)+' metros de ti';
   const f=d.clone().negate().applyAxisAngle(ax.y,70*D2R);ghost.position.copy(gp);ghost.rotation.set(0,Math.atan2(-f.z,f.x),0);ghost.visible=true;
 }
 let hitSrc=null,session=null,placed=false;
@@ -601,7 +606,7 @@ let sw=null;const ray=new THREE.Raycaster();
 // tocar: lo lanza justo hacia donde tocaste (a su cabeza, a su cuerpo o al suelo). Deslizar también sirve.
 function tapThrow(cx,cy){
   if(current==='comida'){feedStart();return}
-  if(current==='presa'){preyStart();return}
+  if(current==='presa'){preyStart(groundAt(cx,cy));return}
   const xc=renderer.xr.isPresenting?renderer.xr.getCamera():camera;const cam=(xc.cameras&&xc.cameras[0])||xc;
   const p0=cam.getWorldPosition(V()),q=cam.getWorldQuaternion(Q());
   ray.setFromCamera({x:cx/innerWidth*2-1,y:-(cy/innerHeight)*2+1},cam);
@@ -650,7 +655,7 @@ const clock=new THREE.Clock();let follow=V();
 renderer.setAnimationLoop((ts,frame)=>{
   const dt=Math.min(0.05,clock.getDelta());
   if(frame&&hitSrc){const r=frame.getHitTestResults(hitSrc);
-    if(!placed&&r.length){ring.visible=true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);ghostPlace(V().setFromMatrixPosition(ring.matrix));$('dist').style.display='flex';if(!msgT)$('msg').textContent='Elige la distancia y toca la pantalla: el tiranosaurio aparecerá en la huella amarilla.'}else{ring.visible=false;if(placed)ghost.visible=false}}
+    if(!placed&&r.length){ring.visible=true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);ghostPlace(V().setFromMatrixPosition(ring.matrix));$('dist').style.display='flex';if(!msgT)$('msg').textContent='Apunta al suelo donde lo quieres (puede ser lejos) y mueve el teléfono despacio. Cuando la huella amarilla esté ahí, toca la pantalla.'}else{ring.visible=false;ghost.visible=false;if(!placed){$('dist').style.display='none';if(!msgT)$('msg').textContent='Buscando el suelo… apunta hacia donde lo quieres y mueve el teléfono despacio.'}}}
   else if(!renderer.xr.isPresenting&&controls.enabled){follow.lerp(V(dino.position.x+1.5,2.4,dino.position.z),Math.min(1,dt*1.5));const d=follow.clone().sub(controls.target);controls.target.add(d);camera.position.add(d);controls.update()}
   if(!window.__pause&&(!renderer.xr.isPresenting||placed)){live(dt);physics(dt);preyUpdate(dt)}
   if(msgT&&S.t>msgT){msgT=0;if(placed)$('msg').style.display='none'}
