@@ -23,6 +23,8 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 #hpbar{width:150px;height:12px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden}#hp{height:100%;width:100%;background:linear-gradient(90deg,#3ddc4a,#b8f53d);transition:width .35s,background .35s}
 #hpwrap.hit{animation:hpshake .35s}@keyframes hpshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #bow{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:180px;transform:translateX(-50%);display:none;filter:drop-shadow(0 2px 4px #0008)}#bow.shot #arrow,#bow.shot #tip{opacity:0}
+#dist{position:absolute;left:0;right:0;top:calc(84px + env(safe-area-inset-top));display:none;justify-content:center;align-items:center;gap:8px;font:800 16px system-ui;text-shadow:0 1px 3px #000;pointer-events:auto}
+#ov #dist button{min-width:0;min-height:0;padding:9px 14px;font-size:15px}#ov #dist button.on{background:#ffe28a;box-shadow:0 0 0 3px #f2b01e}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:300 44px system-ui;color:rgba(255,255,255,.85);text-shadow:0 0 4px #000;display:none}
 #win{position:absolute;left:16px;right:16px;top:32%;display:none;flex-direction:column;align-items:center;gap:14px;pointer-events:auto}
 #win .t{font:900 28px system-ui;text-align:center;color:#ffe28a;text-shadow:0 3px 8px #000;background:rgba(0,0,0,.45);padding:14px 18px;border-radius:18px}
@@ -43,13 +45,14 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 <div id="ov">
   <div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div>
   <div id="hpwrap"><span>🦖</span><div id="hpbar"><div id="hp"></div></div></div>
+  <div id="dist">Distancia: <button data-d="7">Cerca</button><button data-d="13" class="on">Medio</button><button data-d="20">Lejos</button></div>
   <div id="cross">+</div>
   <svg id="bow" viewBox="0 0 200 120"><path d="M10 100 Q100 -30 190 100" fill="none" stroke="#7a4a1e" stroke-width="10" stroke-linecap="round"/><path d="M10 100 Q100 -30 190 100" fill="none" stroke="#a8692e" stroke-width="4" stroke-linecap="round"/><polyline id="string" points="12,100 100,100 188,100" fill="none" stroke="#eee" stroke-width="2"/><line id="arrow" x1="100" y1="118" x2="100" y2="20" stroke="#5a3a1a" stroke-width="4"/><polygon id="tip" points="100,8 93,24 107,24" fill="#888"/></svg>
   <div id="win"><div class="t">🏆 ¡Venciste al tiranosaurio!</div><button id="revive">🔄 Revivirlo</button></div>
   <div id="mic"><span>🎤</span><div id="micbar"><div id="miclv"></div></div></div>
   <div id="pad"></div>
   <div class="bar" id="bar">
-    <button class="it on" data-it="piedra">🪨</button><button class="it" data-it="pelota">⚽</button><button class="it" data-it="botella">🍾</button><button class="it" data-it="flecha">🏹</button><button class="it" data-it="comida">🍖</button>
+    <button class="it on" data-it="piedra">🪨</button><button class="it" data-it="pelota">⚽</button><button class="it" data-it="botella">🍾</button><button class="it" data-it="flecha">🏹</button><button class="it" data-it="comida">🍖</button><button class="it" data-it="presa">🦌</button>
     <button id="mover">📍</button><button id="salir">Salir</button>
   </div>
 </div>
@@ -107,7 +110,7 @@ function resetFeet(){if(!ready)return;dino.updateMatrixWorld(true);for(const L i
 
 // ================= sonidos =================
 let actx=null,master=null;const buf={};
-const SND=['respira','respira_fuerte','olfatea','pisada1','pisada2','rugido_cerrado1','rugido_cerrado2','golpe','vidrio','rebote','arco','mordida','trago'];
+const SND=['alarma','respira','respira_fuerte','olfatea','pisada1','pisada2','rugido_cerrado1','rugido_cerrado2','golpe','vidrio','rebote','arco','mordida','trago'];
 const BLOCK={pisada1:.5,pisada2:.5,rugido_cerrado1:3.8,rugido_cerrado2:3.8,golpe:.5,vidrio:1.3,rebote:.25,olfatea:1.1,respira_fuerte:.9,arco:.3,mordida:1.5,trago:1.5};
 let blockUntil=0,softUntil=0;const SOFT={respira:1,respira_fuerte:1,olfatea:1};
 async function loadSounds(){
@@ -181,7 +184,7 @@ function behave(dt){
   S.near+=(ss(11,3,Math.hypot(camW.x-headW.x,camW.z-headW.z))-S.near)*Math.min(1,dt*0.8);
   let ws=0,wt=0,wl=0;S.lookAt=null;
   const called=listen();
-  if(called&&!S.dead&&!['hurt','called','greet'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2.5)}
+  if(called&&!S.dead&&!['hurt','called','greet','chase','catch','feed'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2.5)}
   const childG=V(camW.x,groundY,camW.z);
   switch(S.state){
     case 'idle':
@@ -195,10 +198,8 @@ function behave(dt){
       if(Math.hypot(S.target.x-pelW.x,S.target.z-pelW.z)<1.2||r.arrived)setState('idle',rnd(3,7));
       break;}
     case 'called':{
-      if(S.st<0.05)S.from=pelW.clone();
-      const r=approach(childG,4.5,1.3);wt=r.wt;S.lookAt=V(camW.x,camW.y,camW.z);
-      const went=Math.hypot(pelW.x-S.from.x,pelW.z-S.from.z);ws=went<3.5?r.ws:0;
-      if(r.arrived||(went>=3.5&&Math.abs(r.err)<25*D2R)||S.st>14)setState('greet');break;}
+      const r=approach(childG,5,1.5);wt=r.wt;ws=r.ws;S.lookAt=V(camW.x,camW.y,camW.z);
+      if(r.arrived||S.st>40)setState('greet');break;}
     case 'greet':{
       S.lookAt=camW.clone();wl=0.45;const r=approach(childG,4.2,0);wt=Math.abs(r.err)>25*D2R?r.wt:0;
       if(S.st>0.9&&S.st<1.0)startSniff(1);if(S.st>3.0&&S.st<3.1)startRumble();
@@ -219,9 +220,16 @@ function behave(dt){
     case 'hurt':{
       wl=0;if(S.st>2.6){S.lookAt=camW.clone();const r=approach(childG,99,0);wt=Math.abs(r.err)>30*D2R?r.wt*1.2:0}
       if(S.st>3.3&&S.st<3.36)stomp('A');if(S.st>4.0&&S.st<4.06)stomp('B');
-      if(S.st>7)setState('idle',3);break;}
+      if(S.st>5.2)setState('called');break;}
     case 'feed':break;
-    case 'flinch':{if(S.st>0.5)S.lookAt=camW.clone();if(S.st>3.5)setState('idle',2);break}
+    case 'chase':{
+      if(!prey||prey.state!=='run'){if(!prey||prey.state==='off')setState('idle',2);break}
+      const pp=prey.g.position;const r=approach(pp,0.6,3.6);ws=r.ws;wt=r.wt*1.4;S.lookAt=V(pp.x,pp.y+0.6,pp.z);
+      const dsn=Math.hypot(pp.x-snoutW.x,pp.z-snoutW.z);wl=ss(7,2.5,dsn)*0.9;
+      if(dsn<1.6){setState('catch');S.feedEaten=false}
+      break;}
+    case 'catch':ws=0;wl=S.st<0.4?1:0;break;
+    case 'flinch':{if(S.st>0.5)S.lookAt=camW.clone();if(S.st>2.2)setState('called');break}
   }
   // de vez en cuando le echa un vistazo al niño (solo con la cabeza)
   if(!S.lookAt&&t<S.lookUntil)S.lookAt=camW.clone();
@@ -343,6 +351,7 @@ function hitDino(it,part,n){
   else if(it.type==='flecha')play('golpe',0.9,1.6);
   else play('rebote',0.8);
   if(S.state==='feed')feedCancel();
+  if(S.state==='catch'||S.state==='chase'){if(prey&&prey.state==='held')preyHide()}
   if(part==='head'&&it.type!=='pelota'){                // ¡pedrada en la cabeza!
     setState('hurt');S.shut=1.0;S.jerk=1;S.shakeSide=Math.sign(local(it.pos).z||1);S.shake=0;
     setTimeout(()=>startRumble(),900);buzz([300,60,120]);msg('¡Auch! Le diste en la cabeza 😬',2.5);
@@ -417,6 +426,70 @@ function feedUpdate(dt){                                     // devuelve [pitch,
   return [pitch,jaw,gulp];
 }
 
+// ================= presa viva: cae, corre, y él la atrapa =================
+let prey=null;
+new GLTFLoader().load('presa.glb',g=>{const B={};g.scene.traverse(o=>{if(o.isBone)B[o.name.slice(2)]=o;if(o.isMesh)o.frustumCulled=false});
+  const grp=new THREE.Group();grp.add(g.scene);grp.visible=false;scene.add(grp);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.9).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));sh.position.y=0.015;sh.visible=false;scene.add(sh);
+  const ar=g.scene.getObjectByName('ar_root');grp.updateMatrixWorld(true);const ms=V().setFromMatrixScale(ar.matrixWorld).x;
+  const ang=L=>{const h_=B['hip'+L].position,k=B['knee'+L].position;return Math.atan2(k.z,-k.y)};   // ángulo de reposo del muslo
+  const aB=ang('B'),aF=ang('F'),mean=(aB+aF)/2;
+  prey={g:grp,B,sh,ms,off:{B:(aB-mean)/D2R,F:(aF-mean)/D2R},state:'off',t:0,ph:0,speed:0,vy:0,head:0}},undefined,()=>{});
+function preyStart(){
+  if(!prey){msg('Cargando al animal…',1.5);return}
+  if(S.dead){msg('Ya está vencido… revívelo primero 🔄',2.5);return}
+  if(['chase','catch','feed'].includes(S.state)||prey.state!=='off')return;
+  const toKid=V(camW.x-snoutW.x,0,camW.z-snoutW.z);const dk=toKid.length();toKid.normalize().applyAxisAngle(ax.y,rnd(-0.9,0.9));
+  const p=snoutW.clone().addScaledVector(toKid,clamp(dk*0.45,4,7));p.y=groundY+7;
+  prey.g.position.copy(p);prey.g.rotation.set(0,rnd(0,TAU),0);prey.g.visible=true;prey.sh.visible=true;prey.state='drop';prey.t=0;prey.vy=0;prey.speed=0;prey.g.scale.setScalar(1);
+  msg('¡Cayó un animal! 🦌 Mira lo que hace el tiranosaurio…',2.5);
+}
+function preyHide(){if(!prey)return;prey.state='off';prey.g.visible=false;prey.sh.visible=false}
+function preyLegs(dt,run,flail){
+  const P=prey;const f=0.6+P.speed*0.8+(flail?3:0);P.ph+=dt*TAU*f;const A=(run?32:flail?40:4)*(flail?1:Math.min(1,P.speed/2.5+0.15));
+  for(const [L,o] of [['B',0],['F',Math.PI]]){const s=Math.sin(P.ph+o),c=Math.max(0,Math.sin(P.ph+o+0.9));
+    setRot(P.B['hip'+L],0,P.off[L]-A*s,0);setRot(P.B['knee'+L],0,(run||flail?35:3)*c+4,0);setRot(P.B['ankle'+L],0,-(run||flail?28:2)*c,0);setRot(P.B['ball'+L],0,(run?20:0)*c,0)}
+  const bob=run?Math.abs(Math.sin(P.ph))*0.06:0;P.B.root.position.y=bob/P.ms;
+  for(let i=0;i<3;i++)setRot(P.B['tail'+i],(run?6:3)*Math.sin(P.ph*0.5-i*0.6)+(flail?15*Math.sin(P.ph*1.3-i):0),run?-2:0,0);
+  setRot(P.B.neck,P.head*0.5,run?-6+3*Math.sin(P.ph*2):0,0);setRot(P.B.head,P.head*0.5,run?8:0,0);setRot(P.B.pelvis,0,run?4:0,0);
+}
+function preyUpdate(dt){
+  const P=prey;if(!P||P.state==='off')return;P.t+=dt;const g=P.g;
+  if(P.state==='drop'){P.vy-=9.8*dt;g.position.y+=P.vy*dt;if(g.position.y<=groundY){g.position.y=groundY;P.state='look';P.t=0;play('pisada2',0.5,2.2);buzz(60)}preyLegs(dt,false,true)}
+  else if(P.state==='look'){P.head=40*Math.sin(P.t*6);preyLegs(dt,false,false);
+    if(P.t>0.9){P.state='run';P.t=0;play('alarma',1.2);if(!S.dead&&!['hurt'].includes(S.state)){setState('chase');startRumble()}}}
+  else if(P.state==='run'){
+    const away=V(g.position.x-pelW.x,0,g.position.z-pelW.z).normalize();
+    const home=V(S.C.x-g.position.x,0,S.C.z-g.position.z);const far=ss(10,16,home.length());home.normalize();
+    const want=away.lerp(home,far).normalize().applyAxisAngle(ax.y,Math.sin(P.t*1.7)*0.7);
+    const cur=g.rotation.y,wy=Math.atan2(-want.z,want.x);g.rotation.y=cur+clamp(wrap(wy-cur),-dt*3,dt*3);
+    const tired=P.t>12?0.6:1;P.speed+=(3.0*tired-P.speed)*Math.min(1,dt*2);P.head*=0.9;
+    g.position.x+=Math.cos(g.rotation.y)*P.speed*dt;g.position.z+=-Math.sin(g.rotation.y)*P.speed*dt;preyLegs(dt,true,false);
+    if(Math.random()<dt*0.6)play('alarma',0.6,rnd(0.95,1.15));
+  }else if(P.state==='held'){preyLegs(dt,false,true)}
+  P.sh.position.set(g.position.x,groundY+0.015,g.position.z);P.sh.rotation.y=g.rotation.y;P.sh.visible=P.state!=='held'&&P.state!=='off';
+}
+function catchUpdate(dt){                                   // [pitch, jaw, gulp]
+  const t=S.st;let jaw=0,pitch;const P=prey;
+  if(t<0.3)pitch=24*ss(0,0.3,t);
+  else if(t<1.6)pitch=24-79*ss(0.35,1.5,t);
+  else if(t<4.6)pitch=-55;else pitch=-55*(1-ss(4.6,6,t));
+  if(t>=0.3&&P.state==='run'){P.state='held';play('mordida',0.8,1.2);play('alarma',1.1,1.1);buzz([120,60,120])}
+  if(P.state==='held'){                                     // la presa colgando del hocico
+    const hq=Bn.head.getWorldQuaternion(Q()),hf=V(0,0,1).applyQuaternion(hq),hu=V(0,1,0).applyQuaternion(hq);
+    const into=ss(1.62,1.85,t);P.g.position.copy(headW).addScaledVector(hf,1.75-0.9*into).addScaledVector(hu,-0.35);P.g.position.y-=0.5*(1-into);
+    P.g.rotation.set(0,dino.rotation.y+Math.PI/2,0.5*Math.sin(S.t*9));P.g.scale.setScalar(1-0.7*into);
+    if(t>1.86){preyHide()}}
+  if(t>1.55&&t<1.9)jaw=28*ss(1.55,1.75,t)*(1-ss(1.8,1.92,t));
+  if(t>1.88&&t<1.95&&!S.feedEaten){S.feedEaten=true;play('mordida',1.2);buzz([90,60,90])}
+  if(t>2.1&&t<3.5)jaw=Math.max(0,Math.sin((t-2.1)*TAU*1.4))*9;
+  if(t>3.6&&t<3.7){play('trago',1.1);buzz(200)}
+  if(t>4.4&&t<4.5){S.hp=Math.min(100,S.hp+40);hpUI();msg('¡La atrapó! 😋',2.2)}
+  const gulp=t>3.6&&t<4.3?Math.sin((t-3.6)*Math.PI/0.7)*4:0;
+  if(t>6.3)setState('idle',3);
+  return [pitch,jaw,gulp];
+}
+
 // ================= energía, derrota =================
 function hpUI(hit){const el=$('hp');el.style.width=S.hp+'%';el.style.background=S.hp>55?'linear-gradient(90deg,#3ddc4a,#b8f53d)':S.hp>25?'linear-gradient(90deg,#f2b01e,#ffe28a)':'linear-gradient(90deg,#e2322b,#ff7a4a)';
   if(hit){const w=$('hpwrap');w.classList.remove('hit');void w.offsetWidth;w.classList.add('hit')}}
@@ -479,7 +552,8 @@ function live(dt){
   Bn.root.position.y=(-S.bob*0.07-low*0.45+0.05*S.walk-rm*0.12)/MS;
   setRot(Bn.pelvis,0.12*S.yaw+2*S.walk*Math.sin(S.tailPh),0.5*br*depth+low*16+rm*3,2.2*swingL*S.walk+1.2*Math.sin(t*TAU/8)*(1-S.walk));
   setRot(Bn.chest,0.15*S.yaw,-1.6*br*depth+low*9-rm*2+(S.state==='feed'?-6*ss(0.2,1.8,S.st)*(1-ss(4.8,6.2,S.st)):0),0);
-  let fp=null;if(S.state==='feed'){fp=feedUpdate(dt);S.yaw+=(0-S.yaw)*Math.min(1,dt*2);S.pitch=fp[0]}
+  let fp=null;if(S.state==='catch'){fp=catchUpdate(dt);S.yaw+=(0-S.yaw)*Math.min(1,dt*2);S.pitch=fp[0]}
+  else if(S.state==='feed'){fp=feedUpdate(dt);S.yaw+=(0-S.yaw)*Math.min(1,dt*2);S.pitch=fp[0]}
   setRot(Bn.jaw,0,fp?fp[1]:0,0);
   setRot(Bn.neck,0.5*S.yaw+shk*0.4,0.5*S.pitch+1.2*br*depth+low*12-3*S.walk+rm*6+quiver*0.5-jk*14,shr*0.3);
   setRot(Bn.head,0.3*S.yaw+shk*0.6,0.5*S.pitch-sn-low*4+rm*5+quiver-jk*10,0.05*S.yaw+shr);
@@ -498,7 +572,7 @@ function live(dt){
   if(S.lookAt){const lf=hf.applyQuaternion(dino.quaternion.clone().invert()),lc=local(S.lookAt).sub(local(headW));
     ty=S.yaw+wrap((yawOf(lc)-yawOf(lf))*D2R)/D2R;tp=S.pitch+(pitchOf(lc)-pitchOf(lf))}
   else{ty=S.walk>0.3?S.turn*40:22*Math.sin(t*0.23)+10*Math.sin(t*0.61);tp=3*Math.sin(t*0.4)-(S.sniff>=0&&S.state==='idle'?8:0)}
-  if(S.state!=='feed'){ty=clamp(ty,-55,55);tp=clamp(tp,-18,32);const k=Math.min(1,dt*(S.lookAt?1.6:0.7));S.yaw+=(ty-S.yaw)*k;S.pitch+=(tp-S.pitch)*k}
+  if(S.state!=='feed'&&S.state!=='catch'){ty=clamp(ty,-55,55);tp=clamp(tp,-18,32);const k=Math.min(1,dt*(S.lookAt?1.6:0.7));S.yaw+=(ty-S.yaw)*k;S.pitch+=(tp-S.pitch)*k}
 }
 
 // ================= mensajes =================
@@ -506,16 +580,28 @@ let msgT=0;function msg(s,dur=0){$('msg').textContent=s;$('msg').style.display='
 
 // ================= realidad aumentada =================
 const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.45,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));ring.matrixAutoUpdate=false;ring.visible=false;scene.add(ring);
+const ghost=new THREE.Group();ghost.visible=false;scene.add(ghost);
+{const e=new THREE.Mesh(new THREE.PlaneGeometry(12,4.2).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,color:0xffe28a,transparent:true,opacity:0.9,depthWrite:false}));e.position.x=0.8;ghost.add(e);
+ const c=new THREE.Mesh(new THREE.RingGeometry(0.9,1.15,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));ghost.add(c);
+ const a=new THREE.Mesh(new THREE.ConeGeometry(0.5,1.4,3).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));a.position.set(7.2,0.05,0);a.scale.z=0.05;ghost.add(a)}
+let wantDist=13;
+document.querySelectorAll('#dist button').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();wantDist=+b.dataset.d;document.querySelectorAll('#dist button').forEach(x=>x.classList.toggle('on',x===b))}));
+const gp=V();function ghostPlace(hit){
+  const c=(renderer.xr.getCamera()).getWorldPosition(V());const d=V(hit.x-c.x,0,hit.z-c.z);const L=d.length();d.normalize();
+  gp.copy(hit);if(L<wantDist)gp.addScaledVector(d,wantDist-L);
+  const f=d.clone().negate().applyAxisAngle(ax.y,70*D2R);ghost.position.copy(gp);ghost.rotation.set(0,Math.atan2(-f.z,f.x),0);ghost.visible=true;
+}
 let hitSrc=null,session=null,placed=false;
 const ov=$('ov'),pad=$('pad');
-ov.addEventListener('beforexrselect',e=>{if(placed||e.target.closest('#bar'))e.preventDefault()});
+ov.addEventListener('beforexrselect',e=>{if(placed||e.target.closest('#bar')||e.target.closest('#dist'))e.preventDefault()});
 document.querySelectorAll('#ov .it').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();current=b.dataset.it;document.querySelectorAll('#ov .it').forEach(x=>x.classList.toggle('on',x===b));$('bow').style.display=current==='flecha'&&placed?'block':'none';
   if(placed){try{tapThrow(innerWidth/2,innerHeight/2)}catch(err){msg('Error al lanzar: '+err.message,4)}}}));
-$('mover').onclick=e=>{e.stopPropagation();placed=false;pad.style.pointerEvents='none';msg('Apunta al suelo y toca la pantalla para ponerlo en otro lugar.')};
+$('mover').onclick=e=>{e.stopPropagation();placed=false;dino.visible=false;pad.style.pointerEvents='none';$('dist').style.display='flex';msg('Apunta al suelo y toca la pantalla para ponerlo en otro lugar.')};
 let sw=null;const ray=new THREE.Raycaster();
 // tocar: lo lanza justo hacia donde tocaste (a su cabeza, a su cuerpo o al suelo). Deslizar también sirve.
 function tapThrow(cx,cy){
   if(current==='comida'){feedStart();return}
+  if(current==='presa'){preyStart();return}
   const xc=renderer.xr.isPresenting?renderer.xr.getCamera():camera;const cam=(xc.cameras&&xc.cameras[0])||xc;
   const p0=cam.getWorldPosition(V()),q=cam.getWorldQuaternion(Q());
   ray.setFromCamera({x:cx/innerWidth*2-1,y:-(cy/innerHeight)*2+1},cam);
@@ -548,15 +634,13 @@ $('go').onclick=async()=>{
   renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
   hitSrc=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
   if(!mic&&navigator.permissions)navigator.permissions.query({name:'microphone'}).then(r=>{if(r.state==='granted')startMic()}).catch(()=>{});
-  session.addEventListener('select',()=>{if(placed||!ring.visible)return;
-    dino.position.setFromMatrixPosition(ring.matrix);groundY=dino.position.y;S.C.copy(dino.position);
-    renderer.xr.getCamera().getWorldPosition(camW);const d=camW.clone().sub(dino.position);d.y=0;d.normalize();
-    const f=d.applyAxisAngle(ax.y,70*D2R);dino.rotation.set(0,Math.atan2(-f.z,f.x),0);
+  session.addEventListener('select',()=>{if(placed||!ghost.visible)return;
+    dino.position.copy(ghost.position);groundY=dino.position.y;S.C.copy(dino.position);dino.rotation.copy(ghost.rotation);ghost.visible=false;$('dist').style.display='none';
     setState('idle',2);S.speed=0;S.turn=0;resetFeet();
     dino.visible=true;placed=true;pad.style.pointerEvents='auto';$('hpwrap').style.display='flex';$('cross').style.display='block';hpUI();
-    msg('¡Ahí está! Dale la vuelta para verlo bien. Apunta con la cruz ➕ y toca 🪨 ⚽ 🍾 🏹 para lanzar, o 🍖 para darle de comer. Grítale "¡hey!" para que venga.',9)});
+    msg('¡Ahí está! Dale la vuelta para verlo bien. Apunta con la cruz ➕ y toca 🪨 ⚽ 🍾 🏹 para lanzar, 🍖 o 🦌 para darle de comer. Grítale "¡hey!" para que venga.',9)});
   session.addEventListener('end',()=>{ov.style.display='none';hitSrc=null;ring.visible=false;placed=false;dino.position.set(0,0,0);dino.rotation.set(0,0,0);groundY=0;S.C.set(0,0,0);
-    for(const it of items)kill(it);items.length=0;for(const m of stuck)m.parent&&m.parent.remove(m);stuck.length=0;feedCancel();resetFeet();dino.visible=true;ground.visible=true;
+    for(const it of items)kill(it);items.length=0;for(const m of stuck)m.parent&&m.parent.remove(m);stuck.length=0;feedCancel();preyHide();resetFeet();dino.visible=true;ground.visible=true;
     renderer.setSize(view.clientWidth,view.clientHeight);show('✅ Listo. Toca "Verlo en mi patio" para volver a verlo.')});
 };
 $('micbtn').onclick=async()=>{await loadSounds();actx.resume();await startMic();$('micbtn').textContent=mic?'🎤 Micrófono listo ✅ Grítale "¡hey!" en el patio':'❌ No se pudo usar el micrófono';};
@@ -566,9 +650,9 @@ const clock=new THREE.Clock();let follow=V();
 renderer.setAnimationLoop((ts,frame)=>{
   const dt=Math.min(0.05,clock.getDelta());
   if(frame&&hitSrc){const r=frame.getHitTestResults(hitSrc);
-    if(!placed&&r.length){ring.visible=true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);if(!msgT)$('msg').textContent='Toca la pantalla para poner al tiranosaurio ahí.'}else ring.visible=false}
+    if(!placed&&r.length){ring.visible=true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);ghostPlace(V().setFromMatrixPosition(ring.matrix));$('dist').style.display='flex';if(!msgT)$('msg').textContent='Elige la distancia y toca la pantalla: el tiranosaurio aparecerá en la huella amarilla.'}else{ring.visible=false;if(placed)ghost.visible=false}}
   else if(!renderer.xr.isPresenting&&controls.enabled){follow.lerp(V(dino.position.x+1.5,2.4,dino.position.z),Math.min(1,dt*1.5));const d=follow.clone().sub(controls.target);controls.target.add(d);camera.position.add(d);controls.update()}
-  if(!window.__pause&&(!renderer.xr.isPresenting||placed)){live(dt);physics(dt)}
+  if(!window.__pause&&(!renderer.xr.isPresenting||placed)){live(dt);physics(dt);preyUpdate(dt)}
   if(msgT&&S.t>msgT){msgT=0;if(placed)$('msg').style.display='none'}
   renderer.render(scene,camera);
 });
