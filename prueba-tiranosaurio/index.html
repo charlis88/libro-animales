@@ -14,19 +14,33 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 #ov{position:fixed;inset:0;display:none;pointer-events:none}
 #ov .msg{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center;font:700 16px system-ui;background:rgba(0,0,0,.5);padding:10px;border-radius:12px}
 #ov .bar{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:auto}
-#ov button{border:0;border-radius:999px;padding:14px 22px;font:800 17px system-ui;background:#e2532b;color:#fff}
+#ov .bar{gap:10px;align-items:center}
+#ov button{border:0;border-radius:999px;padding:12px 16px;font:800 17px system-ui;background:rgba(255,255,255,.88);color:#222;min-width:54px;min-height:54px}
+#ov .it{font-size:26px;padding:8px 12px}#ov .it.on{background:#ffe28a;box-shadow:0 0 0 3px #f2b01e}
+#ov #salir{background:#e2532b;color:#fff}
+#pad{position:absolute;inset:0;pointer-events:none}
+#mic{position:absolute;top:calc(78px + env(safe-area-inset-top));right:14px;font-size:26px;opacity:.35;transition:opacity .1s;display:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
 <div class="page">
 <h1>🦖 Tiranosaurio en tu patio</h1>
-<p>Sal al patio y míralo vivo, de su tamaño real: <b>12 metros de largo</b> y unos <b>5 metros de alto</b>. Camina por el patio… y si te acercas, te va a oler.</p>
+<p>Sal al patio y míralo vivo, de su tamaño real: <b>12 metros de largo</b> y unos <b>5 metros de alto</b>. Camina por el patio, y puedes llamarlo, lanzarle una pelota… o una piedra 😬.</p>
 <div id="view"></div>
+<button class="btn" id="micbtn" style="background:linear-gradient(#ffffff,#dfe7d5);box-shadow:0 5px 0 #8a9a70">🎤 Activar micrófono (para poder llamarlo)</button>
 <button class="btn" id="go">📷 Verlo en mi patio</button>
 <div id="st">Cargando el tiranosaurio…</div>
-<div class="dato">💡 Sube el volumen. Ponlo en un lugar abierto. Siente sus pisadas y luego acércate despacio a su cabeza: bajará la cabeza para olerte.</div>
+<div class="dato">💡 Sube el volumen y ponlo en un lugar abierto. Puedes caminar a su alrededor. Grítale <b>"¡hey!"</b> y vendrá hacia ti. Elige 🪨 piedra, ⚽ pelota o 🍾 botella abajo y <b>desliza el dedo hacia arriba</b> para lanzarla. Con 📍 lo cambias de lugar.</div>
 </div>
-<div id="ov"><div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div><div class="bar"><button id="salir">Salir</button></div></div>
+<div id="ov">
+  <div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div>
+  <div id="mic">🎤</div>
+  <div id="pad"></div>
+  <div class="bar" id="bar">
+    <button class="it on" data-it="piedra">🪨</button><button class="it" data-it="pelota">⚽</button><button class="it" data-it="botella">🍾</button>
+    <button id="mover">📍</button><button id="salir">Salir</button>
+  </div>
+</div>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -36,10 +50,10 @@ const $=id=>document.getElementById(id), st=$('st'), show=t=>st.textContent=t, T
 const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), ease=u=>u*u*(3-2*u);
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), ease=u=>u*u*(3-2*u), rnd=(a,b)=>a+Math.random()*(b-a);
 let arOK=false;
 
-// ---------- escena ----------
+// ================= escena =================
 const view=$('view');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(view.clientWidth,view.clientHeight);
@@ -52,13 +66,14 @@ const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(6,12,8);scen
 const camera=new THREE.PerspectiveCamera(45,view.clientWidth/view.clientHeight,0.05,300);camera.position.set(12,5,20);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.4,0);controls.enableDamping=true;controls.minDistance=4;controls.maxDistance=45;controls.maxPolarAngle=Math.PI*0.52;controls.update();
 const ground=new THREE.Mesh(new THREE.CircleGeometry(30,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3e5229,transparent:true,opacity:.55}));scene.add(ground);
-
 const dino=new THREE.Group();scene.add(dino);
-const sc=document.createElement('canvas');sc.width=sc.height=128;const sx=sc.getContext('2d');const gr=sx.createRadialGradient(64,64,6,64,64,62);gr.addColorStop(0,'rgba(0,0,0,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');sx.fillStyle=gr;sx.fillRect(0,0,128,128);
-const shadow=new THREE.Mesh(new THREE.PlaneGeometry(12,4.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));
+const blob=(r=64)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)};
+const blobTex=blob();
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(12,4.2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));
 shadow.rotation.x=-Math.PI/2;shadow.position.set(0.8,0.02,0);dino.add(shadow);
+let groundY=0;
 
-// ---------- modelo y esqueleto ----------
+// ================= modelo y esqueleto =================
 let Bn={},morphs=[],arRoot,MS=1,ready=false;const legs={};
 new GLTFLoader().load('tiranosaurio_camina.glb',g=>{
   dino.add(g.scene);
@@ -66,10 +81,10 @@ new GLTFLoader().load('tiranosaurio_camina.glb',g=>{
   arRoot=g.scene.getObjectByName('ar_root');dino.updateMatrixWorld(true);
   MS=V().setFromMatrixScale(arRoot.matrixWorld).x;
   for(const L of ['A','B']){
-    const p=n=>Bn[n+L].getWorldPosition(V());             // posiciones de reposo (cuerpo en el origen, sin girar)
+    const p=n=>Bn[n+L].getWorldPosition(V());
     const hip=p('hip'),knee=p('knee'),ankle=p('ankle'),ball=p('ball'),toe=p('toe');
     legs[L]={L,l1:hip.distanceTo(knee),l2:knee.distanceTo(ankle),meta:ball.clone().sub(ankle),toeV:toe.clone().sub(ball),
-      home:ball.clone(),plant:ball.clone(),yaw:0,swing:-1,from:V(),to:V(),fromYaw:0,toYaw:0,lift:0,dur:.8};
+      home:ball.clone(),plant:ball.clone(),yaw:0,swing:-1,from:V(),to:V(),fromYaw:0,toYaw:0,lift:0,dur:.8,stomp:false};
   }
   ready=true;resetFeet();
   if(inApp)show('⚠️ Estás dentro de otra app. Ábrelo en Chrome para usar la cámara.');
@@ -78,112 +93,161 @@ new GLTFLoader().load('tiranosaurio_camina.glb',g=>{
 },undefined,()=>show('❌ No se pudo cargar el modelo.'));
 function resetFeet(){if(!ready)return;dino.updateMatrixWorld(true);for(const L in legs){const g=legs[L];g.plant.copy(g.home).applyMatrix4(dino.matrixWorld);g.yaw=dino.rotation.y;g.swing=-1}}
 
-// ---------- sonidos ----------
+// ================= sonidos =================
 let actx=null,master=null;const buf={};
+const SND=['respira','respira_fuerte','olfatea','pisada1','pisada2','rugido_cerrado1','rugido_cerrado2','golpe','vidrio','rebote'];
+const BLOCK={pisada1:.5,pisada2:.5,rugido_cerrado1:3.8,rugido_cerrado2:3.8,golpe:.5,vidrio:1.3,rebote:.25,olfatea:1.1,respira_fuerte:.9};
+let blockUntil=0;
 async function loadSounds(){
-  actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=0.9;master.connect(actx.destination);
-  for(const n of ['respira','respira_fuerte','olfatea','pisada1','pisada2']){try{const r=await fetch(n+'.mp3');buf[n]=await actx.decodeAudioData(await r.arrayBuffer())}catch(e){}}
+  if(actx)return;actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=0.9;master.connect(actx.destination);
+  await Promise.all(SND.map(async n=>{try{const r=await fetch(n+'.mp3');buf[n]=await actx.decodeAudioData(await r.arrayBuffer())}catch(e){}}));
 }
-function play(n,vol){if(!actx||!buf[n])return;const s=actx.createBufferSource(),g=actx.createGain();s.buffer=buf[n];g.gain.value=vol;s.connect(g).connect(master);s.start()}
+function play(n,vol,rate=1){if(!actx||!buf[n])return;const s=actx.createBufferSource(),g=actx.createGain();s.buffer=buf[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(master);s.start();
+  if(BLOCK[n]&&vol>0.3)blockUntil=Math.max(blockUntil,actx.currentTime+BLOCK[n]/rate)}
 renderer.domElement.addEventListener('pointerdown',()=>{if(!actx)loadSounds();else actx.resume()});
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 
-// ---------- utilidades de huesos ----------
+// ================= micrófono: si el niño lo llama, viene =================
+let mic=null;const micBuf=new Float32Array(1024);let micBase=0.01,micHot=0,lastCall=-99;
+async function startMic(){
+  if(mic||!navigator.mediaDevices)return;
+  try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+    const src=actx.createMediaStreamSource(stream);const an=actx.createAnalyser();an.fftSize=1024;src.connect(an);mic=an;$('mic').style.display='block';
+  }catch(e){mic=null}
+}
+function micLevel(){if(!mic)return 0;mic.getFloatTimeDomainData(micBuf);let s=0;for(let i=0;i<micBuf.length;i++)s+=micBuf[i]*micBuf[i];return Math.sqrt(s/micBuf.length)}
+function listen(){
+  if(!mic)return false;const lv=micLevel();$('mic').style.opacity=String(clamp(0.35+lv*12,0.35,1));
+  const blocked=actx.currentTime<blockUntil+0.25;
+  if(!blocked&&lv<micBase*3)micBase=micBase*0.99+lv*0.01;
+  if(!blocked&&lv>Math.max(0.05,micBase*6)){micHot++}else micHot=0;
+  if(micHot>=3&&S.t-lastCall>5){micHot=0;lastCall=S.t;return true}
+  return false;
+}
+
+// ================= utilidades de huesos =================
 const ax={x:V(1,0,0),y:V(0,1,0),z:V(0,0,1)},qa=Q(),qb=Q(),qp=Q(),qr=Q(),tv=V(),tw=V();
 function setRot(b,yaw,pitch,roll){b.quaternion.setFromAxisAngle(ax.y,yaw*D2R);qa.setFromAxisAngle(ax.x,pitch*D2R);b.quaternion.multiply(qa);if(roll){qb.setFromAxisAngle(ax.z,roll*D2R);b.quaternion.multiply(qb)}}
-function aim(bone,child,target){                // gira el hueso para que su hijo apunte al punto (en el mundo)
+function aim(bone,child,target){
   bone.parent.getWorldQuaternion(qp);bone.quaternion.identity();bone.updateMatrixWorld(true);
   const from=bone.getWorldPosition(V());
   tv.copy(child.position).normalize().applyQuaternion(qp);tw.copy(target).sub(from).normalize();
   qr.setFromUnitVectors(tv,tw);bone.quaternion.copy(qp).invert().multiply(qr).multiply(qp);bone.updateMatrixWorld(true);
 }
-const local=w=>dino.worldToLocal(w.clone());          // en el marco del dinosaurio: +x hacia adelante
+const local=w=>dino.worldToLocal(w.clone());
 const yawOf=v=>Math.atan2(-v.z,v.x)/D2R, pitchOf=v=>Math.atan2(-v.y,Math.hypot(v.x,v.z))/D2R;
+const fwd=()=>V(Math.cos(dino.rotation.y),0,-Math.sin(dino.rotation.y));
 
-// ---------- comportamiento ----------
-const S={t:0,state:'idle',timer:2,target:V(),C:V(),speed:0,turn:0,low:0,near:0,yaw:0,pitch:0,phase:0,breathN:0,
-  blinkAt:2,blink:-1,sniffAt:0,sniff:-1,bob:0,tailPh:0,walk:0,lastStep:'B',lastLand:0,glance:0};
-const camW=V(),headW=V(),pelW=V();
+// ================= estado =================
+const S={t:0,state:'idle',st:0,timer:2,target:V(),C:V(),speed:0,turn:0,low:0,near:0,yaw:0,pitch:0,phase:0,breathN:0,
+  blinkAt:2,blink:-1,shut:0,sniff:-1,bob:0,tailPh:0,walk:0,lastStep:'B',lastLand:0,lookAt:null,lookUntil:0,
+  nextRumble:rnd(18,30),rumble:-1,shake:-1,shakeSide:1,jerk:0,tense:0,nextAirSniff:rnd(8,14),ballRef:null,glanceAt:rnd(8,14),pushed:false};
+const camW=V(),headW=V(),pelW=V(),snoutW=V();
+function setState(s,timer=0){S.state=s;S.st=0;S.timer=timer}
+function startRumble(){if(S.rumble>=0)return;S.rumble=0;play(Math.random()<0.6?'rugido_cerrado1':'rugido_cerrado2',1.1,rnd(0.92,1.04));buzz([220,90,320,90,520])}
+function startSniff(vol=0.9){if(S.sniff>=0)return;S.sniff=0;play('olfatea',vol);buzz([40,90,40,90,40])}
 function pickTarget(){
-  for(let i=0;i<30;i++){const a=Math.random()*TAU,r=2+Math.random()*4.5;const p=V(S.C.x+Math.cos(a)*r,0,S.C.z+Math.sin(a)*r);
+  for(let i=0;i<40;i++){const a=Math.random()*TAU,r=2+Math.random()*4.5;const p=V(S.C.x+Math.cos(a)*r,groundY,S.C.z+Math.sin(a)*r);
     if(Math.hypot(p.x-dino.position.x,p.z-dino.position.z)<3)continue;
-    if(Math.hypot(p.x-camW.x,p.z-camW.z)<7)continue;S.target.copy(p);return true}
+    if(Math.hypot(p.x-camW.x,p.z-camW.z)<7.5)continue;S.target.copy(p);return true}
   return false;
 }
+// camina hacia un punto hasta que el hocico quede a "stop" metros
+function approach(p,stop,vmax){
+  const dx=p.x-pelW.x,dz=p.z-pelW.z,err=wrap(Math.atan2(-dz,dx)-dino.rotation.y);
+  const ds=Math.hypot(p.x-snoutW.x,p.z-snoutW.z);
+  let wt=clamp(err*0.9,-0.4,0.4),ws=0;
+  if(ds>stop)ws=vmax*clamp(Math.cos(err),0,1)**2*ss(stop,stop+2.5,ds);
+  const arrived=ds<=stop+0.15&&Math.abs(err)<28*D2R;
+  return {wt:arrived?0:(ds<=stop+0.15?wt*0.8:wt),ws,arrived,err};
+}
 function behave(dt){
-  const fwdYaw=dino.rotation.y;
-  const dCam=Math.hypot(camW.x-headW.x,camW.z-headW.z);
-  const toCam=Math.atan2(-(camW.z-pelW.z),camW.x-pelW.x), camAng=wrap(toCam-fwdYaw);
-  S.near+=(ss(10,3,dCam)-S.near)*Math.min(1,dt*0.8);
-  let wantSpeed=0,wantTurn=0,wantLow=0;
-  if(S.state!=='sniff'&&dCam<6.5&&Math.abs(camAng)<120*D2R){S.state='sniff';S.timer=0}
-  if(S.state==='sniff'){
-    S.timer+=dt;
-    if(Math.abs(camAng)>35*D2R)wantTurn=clamp(camAng*0.8,-0.32,0.32);
-    const snout=V(0,0,1).applyQuaternion(Bn.head.getWorldQuaternion(Q())).multiplyScalar(1.3).add(headW);
-    const dS=snout.distanceTo(camW);
-    wantLow=(Math.abs(camAng)<55*D2R&&dCam<6)?(dS<1.9?Math.max(0,S.low-0.5):dS<2.4?S.low:1):0.25;
-    if(dCam>9.5){S.state='idle';S.timer=2+Math.random()*2}
-  }else if(S.state==='idle'){
-    S.timer-=dt;if(S.timer<=0&&pickTarget())S.state='walk';
-  }else if(S.state==='walk'){
-    const dx=S.target.x-dino.position.x,dz=S.target.z-dino.position.z,dist=Math.hypot(dx,dz);
-    const err=wrap(Math.atan2(-dz,dx)-fwdYaw);
-    wantTurn=clamp(err*0.9,-0.38,0.38);
-    wantSpeed=1.15*clamp(Math.cos(err),0,1)**2*ss(0.6,2.2,dist);
-    if(dist<1.0||Math.hypot(camW.x-S.target.x,camW.z-S.target.z)<5){S.state='idle';S.timer=3+Math.random()*4}
+  S.st+=dt;const t=S.t;
+  S.near+=(ss(11,3,Math.hypot(camW.x-headW.x,camW.z-headW.z))-S.near)*Math.min(1,dt*0.8);
+  let ws=0,wt=0,wl=0;S.lookAt=null;
+  const called=listen();
+  if(called&&!['hurt','called','greet'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2.5)}
+  const childG=V(camW.x,groundY,camW.z);
+  switch(S.state){
+    case 'idle':
+      S.timer-=dt;if(S.timer<=0&&pickTarget())setState('walk');
+      if(t>S.nextRumble&&S.rumble<0){startRumble();S.nextRumble=t+rnd(25,45)}
+      if(t>S.nextAirSniff&&S.sniff<0){startSniff(0.5);S.nextAirSniff=t+rnd(10,18)}
+      break;
+    case 'walk':{
+      const r=approach(S.target,0.8,1.15);ws=r.ws;wt=r.wt;
+      // no le pasa por encima al niño
+      const lc=local(camW);if(lc.x>0&&lc.x<9&&Math.abs(lc.z)<3.2&&Math.hypot(camW.x-snoutW.x,camW.z-snoutW.z)<5){setState('idle',1.5)}
+      if(Math.hypot(S.target.x-pelW.x,S.target.z-pelW.z)<1.2||r.arrived)setState('idle',rnd(3,7));
+      break;}
+    case 'called':{
+      const r=approach(childG,4.2,1.7);ws=r.ws;wt=r.wt;S.lookAt=V(camW.x,camW.y,camW.z);
+      if(r.arrived||S.st>25)setState('greet');break;}
+    case 'greet':{
+      S.lookAt=camW.clone();wl=0.45;const r=approach(childG,4.2,0);wt=Math.abs(r.err)>25*D2R?r.wt:0;
+      if(S.st>0.9&&S.st<1.0)startSniff(1);if(S.st>3.0&&S.st<3.1)startRumble();
+      if(S.st>8)setState('idle',4);break;}
+    case 'fetch':{
+      const b=S.ballRef;if(!b||!b.alive){setState('idle',2);break}
+      const r=approach(b.pos,1.0,1.5);ws=r.ws;wt=r.wt;S.lookAt=b.pos.clone();
+      if(Math.hypot(b.pos.x-snoutW.x,b.pos.z-snoutW.z)<1.6&&b.rest>0.3)setState('nudge');
+      if(S.st>25)setState('idle',3);break;}
+    case 'nudge':{
+      const b=S.ballRef;if(!b||!b.alive){setState('idle',2);break}
+      S.lookAt=b.pos.clone();wl=1;
+      if(S.st>0.6&&S.st<0.7)startSniff(1);
+      if(S.st>2.0&&!S.pushed){S.pushed=true;S.jerk=1;const d=V(camW.x-b.pos.x,0,camW.z-b.pos.z);const L=d.length();d.normalize();
+        b.vel.set(d.x*clamp(L*0.9,3,7),2.2,d.z*clamp(L*0.9,3,7));b.rest=0;play('rebote',0.9)}
+      if(S.st>3.2){S.pushed=false;setState('watchball',0)}break;}
+    case 'watchball':{const b=S.ballRef;if(b&&b.alive)S.lookAt=b.pos.clone();if(S.st>3.5)setState('idle',2);break}
+    case 'hurt':{
+      wl=0;if(S.st>2.6){S.lookAt=camW.clone();const r=approach(childG,99,0);wt=Math.abs(r.err)>30*D2R?r.wt*1.2:0}
+      if(S.st>3.3&&S.st<3.36)stomp('A');if(S.st>4.0&&S.st<4.06)stomp('B');
+      if(S.st>7)setState('idle',3);break;}
+    case 'flinch':{if(S.st>0.5)S.lookAt=camW.clone();if(S.st>3.5)setState('idle',2);break}
   }
-  S.speed+=(wantSpeed-S.speed)*Math.min(1,dt*0.9);S.turn+=(wantTurn-S.turn)*Math.min(1,dt*1.5);S.low+=(wantLow-S.low)*Math.min(1,dt*0.7);
+  // de vez en cuando le echa un vistazo al niño (solo con la cabeza)
+  if(!S.lookAt&&t>S.glanceAt){const lc=local(camW).sub(local(pelW));if(Math.abs(yawOf(lc))<60&&lc.length()<14)S.lookUntil=t+2.2;S.glanceAt=t+rnd(9,16)}
+  if(!S.lookAt&&t<S.lookUntil)S.lookAt=camW.clone();
+  S.speed+=(ws-S.speed)*Math.min(1,dt*0.9);S.turn+=(wt-S.turn)*Math.min(1,dt*1.5);S.low+=(wl-S.low)*Math.min(1,dt*0.8);
   dino.rotation.y+=S.turn*dt;
-  dino.position.x+=Math.cos(dino.rotation.y)*S.speed*dt;dino.position.z+=-Math.sin(dino.rotation.y)*S.speed*dt;
+  const f=fwd();dino.position.addScaledVector(f,S.speed*dt);
   S.walk+=(clamp(S.speed/1.0+Math.abs(S.turn)/0.3,0,1)-S.walk)*Math.min(1,dt*2);
-  return dCam;
 }
 
-// ---------- pasos (cada pata se planta en el suelo y da pasos de verdad) ----------
+// ================= pasos =================
+function stomp(L){const g=legs[L];if(g.swing>=0)return;g.from.copy(g.plant);g.to.copy(g.plant);g.fromYaw=g.toYaw=g.yaw;g.dur=0.6;g.lift=0.55;g.swing=0;g.stomp=true}
+function land(g){
+  const d=Math.hypot(camW.x-g.plant.x,camW.z-g.plant.z);
+  play(g.L==='A'?'pisada1':'pisada2',clamp(1.5-d/12,0.25,1.4)*(g.stomp?1.25:1),g.stomp?0.9:1);buzz(g.stomp?[260]:d<9?[150]:[70]);g.stomp=false;
+}
 function feet(dt){
-  dino.updateMatrixWorld(true);
-  const f=V(Math.cos(dino.rotation.y),0,-Math.sin(dino.rotation.y));
+  dino.updateMatrixWorld(true);const f=fwd();
+  for(const L of ['A','B']){const g=legs[L];
+    if(g.swing>=0){g.swing+=dt/g.dur;if(g.swing>=1){g.swing=-1;g.plant.copy(g.to);g.yaw=g.toYaw;S.lastLand=S.t;S.bob=g.stomp?1.6:1;land(g)}}}
   const swinging=Object.values(legs).some(g=>g.swing>=0);
-  for(const L of ['A','B']){
-    const g=legs[L];
-    if(g.swing>=0){                                 // pata en el aire
-      g.swing+=dt/g.dur;
-      if(g.swing>=1){g.swing=-1;g.plant.copy(g.to);g.yaw=g.toYaw;S.lastLand=S.t;S.bob=1;
-        const d=Math.hypot(camW.x-g.plant.x,camW.z-g.plant.z);
-        play(L==='A'?'pisada1':'pisada2',clamp(1.5-d/12,0.25,1.4));buzz(d<9?[150]:[70]);}
-    }
-  }
-  if(!swinging&&S.t-S.lastLand>0.15){               // ¿toca dar un paso?
+  if(!swinging&&S.t-S.lastLand>0.15){
     const order=S.lastStep==='A'?['B','A']:['A','B'];
-    for(const L of order){
-      const g=legs[L];
+    for(const L of order){const g=legs[L];
       const hw=g.home.clone().applyMatrix4(dino.matrixWorld).addScaledVector(f,S.speed*0.42);
       const err=Math.hypot(hw.x-g.plant.x,hw.z-g.plant.z),yerr=Math.abs(wrap(dino.rotation.y-g.yaw));
       if(err>(S.speed>0.15?0.22:0.4)||yerr>13*D2R){
-        g.dur=clamp(0.95-0.25*S.speed,0.7,0.95);
-        g.from.copy(g.plant);g.fromYaw=g.yaw;
+        g.dur=clamp(0.95-0.25*S.speed,0.62,0.95);g.from.copy(g.plant);g.fromYaw=g.yaw;
         g.to.copy(hw).addScaledVector(f,S.speed*g.dur);g.to.y=g.plant.y;g.toYaw=dino.rotation.y+S.turn*g.dur;
-        g.lift=0.25+clamp(Math.hypot(g.to.x-g.from.x,g.to.z-g.from.z)*0.22,0,0.5);g.swing=0;S.lastStep=L;break;
-      }
+        g.lift=0.25+clamp(Math.hypot(g.to.x-g.from.x,g.to.z-g.from.z)*0.22,0,0.5);g.swing=0;S.lastStep=L;break;}
     }
   }
 }
 const pole=V(),Kp=V(),At=V(),Bt=V(),Tt=V(),Hp=V();
 function legIK(){
-  const f=V(Math.cos(dino.rotation.y),0,-Math.sin(dino.rotation.y));
+  const f=fwd();
   for(const L of ['A','B']){
     const g=legs[L];let yaw=g.yaw,tilt=0;
     if(g.swing>=0){const u=g.swing,e=ease(u);Bt.lerpVectors(g.from,g.to,e);Bt.y=g.from.y+Math.sin(Math.PI*u)*g.lift;yaw=g.fromYaw+wrap(g.toYaw-g.fromYaw)*e;tilt=Math.sin(Math.PI*Math.min(1,u*1.25))*38}
     else Bt.copy(g.plant);
-    const ry=yaw-dino.rotation.y;                   // giro de la pata respecto al cuerpo
-    const qy=Q().setFromAxisAngle(ax.y,yaw);
-    // metatarso: de reposo, girado con la pata e inclinado al levantar el talón
-    const side=V(0,0,1).applyQuaternion(qy);
+    const ry=yaw-dino.rotation.y;const qy=Q().setFromAxisAngle(ax.y,yaw);const side=V(0,0,1).applyQuaternion(qy);
     const meta=g.meta.clone().applyQuaternion(qy).applyAxisAngle(side,tilt*D2R);
-    At.copy(Bt).sub(meta);
-    // dos huesos: cadera-rodilla-tobillo, la rodilla hacia adelante
-    Bn['hip'+L].getWorldPosition(Hp);
+    At.copy(Bt).sub(meta);Bn['hip'+L].getWorldPosition(Hp);
     const d=At.clone().sub(Hp),dl=clamp(d.length(),Math.abs(g.l1-g.l2)+1e-3,g.l1+g.l2-1e-3);d.normalize();At.copy(Hp).addScaledVector(d,dl);
     const a=(g.l1*g.l1-g.l2*g.l2+dl*dl)/(2*dl),h=Math.sqrt(Math.max(0,g.l1*g.l1-a*a));
     const pf=f.clone().applyAxisAngle(ax.y,ry);pole.copy(pf).addScaledVector(d,-pf.dot(d)).normalize();
@@ -193,78 +257,188 @@ function legIK(){
   }
 }
 
-// ---------- vida ----------
+// ================= cosas que el niño lanza =================
+const items=[];let current='piedra';
+const stoneGeo=new THREE.DodecahedronGeometry(0.07,1);{const p=stoneGeo.attributes.position;for(let i=0;i<p.count;i++){const s=0.8+0.35*Math.sin(i*12.9898)*Math.sin(i*78.233);p.setXYZ(i,p.getX(i)*s,p.getY(i)*s*0.8,p.getZ(i)*s)}stoneGeo.computeVertexNormals()}
+const stoneMat=new THREE.MeshStandardMaterial({color:0x8a8478,roughness:0.95,flatShading:true});
+const ballTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#e8322a';x.fillRect(0,0,256,128);x.fillStyle='#fff';x.fillRect(0,52,256,24);x.fillStyle='#2a5ee8';for(let i=0;i<4;i++){x.beginPath();x.arc(32+i*64,26,10,0,TAU);x.fill()}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
+const ballMat=new THREE.MeshStandardMaterial({map:ballTex,roughness:0.45});
+const glassMat=new THREE.MeshPhysicalMaterial({color:0x2f8f4a,roughness:0.08,metalness:0,transparent:true,opacity:0.72,clearcoat:1,side:THREE.DoubleSide});
+const labelMat=new THREE.MeshStandardMaterial({color:0xf3e3b3,roughness:0.8});
+function makeBottle(){const g=new THREE.Group();
+  const pts=[[0,0],[.045,0],[.05,.01],[.05,.15],[.045,.17],[.02,.21],[.017,.27],[.02,.28],[0,.28]].map(p=>new THREE.Vector2(p[0],p[1]));
+  const body=new THREE.Mesh(new THREE.LatheGeometry(pts,20),glassMat);body.position.y=-0.14;g.add(body);
+  const lab=new THREE.Mesh(new THREE.CylinderGeometry(.051,.051,.06,20,1,true),labelMat);lab.position.y=-0.06;g.add(lab);return g}
+const shardGeo=new THREE.BufferGeometry();shardGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,.035,.005,0,.012,.045,.004],3));shardGeo.computeVertexNormals();
+const shards=[];
+function shatter(pos,vel){
+  play('vidrio',1.1);buzz([60,40,60]);
+  for(let i=0;i<40;i++){const m=new THREE.Mesh(shardGeo,glassMat);m.position.copy(pos);m.scale.setScalar(rnd(1.2,2.6));m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));scene.add(m);
+    shards.push({m,v:V(rnd(-2.5,2.5),rnd(0.5,3.5),rnd(-2.5,2.5)).addScaledVector(vel,-0.15),w:V(rnd(-12,12),rnd(-12,12),rnd(-12,12)),life:rnd(2.5,4)})}
+}
+function throwItem(vx,vy){                       // vx,vy: velocidad del deslizamiento en px/s (vy negativo = hacia arriba)
+  if(!placed&&renderer.xr.isPresenting)return;
+  const cam=renderer.xr.isPresenting?renderer.xr.getCamera():camera;
+  const p=cam.getWorldPosition(V()),q=cam.getWorldQuaternion(Q());
+  const f=V(0,0,-1).applyQuaternion(q),up=V(0,1,0).applyQuaternion(q),right=V(1,0,0).applyQuaternion(q);
+  const spd=Math.hypot(vx,vy),power=clamp(4.5+spd/170,5,17);
+  const dir=f.clone().addScaledVector(right,clamp(vx/Math.max(200,-vy),-0.6,0.6)).add(V(0,0.22,0)).normalize();
+  let mesh,r,rest;
+  if(current==='piedra'){mesh=new THREE.Mesh(stoneGeo,stoneMat);r=0.065;rest=0.25}
+  else if(current==='pelota'){mesh=new THREE.Mesh(new THREE.SphereGeometry(0.12,24,16),ballMat);r=0.12;rest=0.62}
+  else{mesh=makeBottle();r=0.07;rest=0}
+  mesh.position.copy(p).addScaledVector(f,0.35).addScaledVector(up,-0.12);scene.add(mesh);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(r*4,r*4).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));scene.add(sh);
+  const it={type:current,mesh,sh,r,restit:rest,pos:mesh.position,vel:dir.multiplyScalar(power),spin:V(rnd(-8,8),rnd(-8,8),rnd(-8,8)),alive:true,hit:false,rest:0,age:0};
+  items.push(it);if(items.length>10){const o=items.shift();kill(o)}
+  if(current==='pelota')S.ballRef=it;
+}
+function kill(it){it.alive=false;scene.remove(it.mesh);scene.remove(it.sh)}
+// esferas que forman el cuerpo del dinosaurio (para saber dónde le pega)
+function colliders(){
+  const hq=Bn.head.getWorldQuaternion(Q()),hf=V(0,0,1).applyQuaternion(hq);
+  const c=[{p:headW.clone().addScaledVector(hf,0.75),r:0.85,part:'head'},{p:Bn.neck.getWorldPosition(V()),r:0.9,part:'body'},
+    {p:Bn.chest.getWorldPosition(V()),r:1.25,part:'body'},{p:pelW.clone(),r:1.35,part:'body'},
+    {p:Bn.tail0.getWorldPosition(V()),r:0.95,part:'body'},{p:Bn.tail1.getWorldPosition(V()),r:0.65,part:'body'},{p:Bn.tail2.getWorldPosition(V()),r:0.42,part:'body'},
+    {p:Bn.kneeA.getWorldPosition(V()),r:0.55,part:'body'},{p:Bn.kneeB.getWorldPosition(V()),r:0.55,part:'body'}];
+  return c;
+}
+function hitDino(it,part,n){
+  if(it.hit)return;it.hit=true;
+  if(it.type==='botella'){shatter(it.pos.clone(),it.vel);kill(it)}
+  else if(it.type==='piedra')play('golpe',part==='head'?1.2:0.8,part==='head'?1:0.85);
+  else play('rebote',0.8);
+  if(part==='head'&&it.type!=='pelota'){                // ¡pedrada en la cabeza!
+    setState('hurt');S.shut=1.0;S.jerk=1;S.shakeSide=Math.sign(local(it.pos).z||1);S.shake=0;
+    setTimeout(()=>startRumble(),900);buzz([300,60,120]);msg('¡Auch! Le diste en la cabeza 😬',2.5);
+  }else if(!['hurt','called','greet'].includes(S.state)){setState('flinch');S.jerk=0.5;S.shut=0.35}
+}
+function physics(dt){
+  const col=ready&&dino.visible?colliders():[];
+  for(const it of items){if(!it.alive)continue;it.age+=dt;
+    const steps=3,h=dt/steps;
+    for(let k=0;k<steps&&it.alive;k++){
+      it.vel.y-=9.8*h;it.pos.addScaledVector(it.vel,h);
+      for(const c of col){const d=it.pos.clone().sub(c.p),L=d.length();if(L<c.r+it.r){const n=d.divideScalar(L||1);it.pos.copy(c.p).addScaledVector(n,c.r+it.r);
+        const vn=it.vel.dot(n);if(vn<0)it.vel.addScaledVector(n,-(1+Math.max(0.2,it.restit))*vn).multiplyScalar(0.7);hitDino(it,c.part,n);if(!it.alive)break}}
+      if(!it.alive)break;
+      if(it.pos.y<groundY+it.r){it.pos.y=groundY+it.r;
+        if(it.type==='botella'){shatter(it.pos.clone(),it.vel);kill(it);break}
+        if(it.vel.y<-1.2)play(it.type==='pelota'?'rebote':'golpe',clamp(-it.vel.y/8,0.1,0.6)*(it.type==='pelota'?1:0.5),it.type==='pelota'?1:1.5);
+        it.vel.y=-it.vel.y*it.restit;if(it.vel.y<0.4)it.vel.y=0;
+        const fr=it.type==='pelota'?1.5:3;it.vel.x*=Math.max(0,1-fr*h);it.vel.z*=Math.max(0,1-fr*h);}
+    }
+    if(!it.alive)continue;
+    // giro: rueda por el suelo
+    if(it.pos.y<=groundY+it.r+0.001){const v=V(it.vel.x,0,it.vel.z),s=v.length();if(s>0.01){const axr=V(v.z,0,-v.x).normalize();it.mesh.rotateOnWorldAxis(axr,s/it.r*dt)}}
+    else{it.mesh.rotation.x+=it.spin.x*dt;it.mesh.rotation.y+=it.spin.y*dt;it.mesh.rotation.z+=it.spin.z*dt}
+    it.sh.position.set(it.pos.x,groundY+0.01,it.pos.z);it.sh.material.opacity=clamp(1-(it.pos.y-groundY)/3,0.15,1);
+    const sp=it.vel.length();it.rest=(sp<0.25&&it.pos.y<groundY+it.r+0.02)?it.rest+dt:0;
+    // la pelota quieta: va a buscarla (si no quedó pegada al niño)
+    if(it.type==='pelota'&&it===S.ballRef&&it.rest>0.4&&['idle','walk','watchball'].includes(S.state)&&Math.hypot(it.pos.x-camW.x,it.pos.z-camW.z)>4)setState('fetch');
+    if(it.type==='piedra'&&it.age>14){kill(it)}
+    if(Math.hypot(it.pos.x-S.C.x,it.pos.z-S.C.z)>60)kill(it);
+  }
+  for(let i=shards.length-1;i>=0;i--){const s=shards[i];s.life-=dt;s.v.y-=9.8*dt;s.m.position.addScaledVector(s.v,dt);
+    if(s.m.position.y<groundY+0.01){s.m.position.y=groundY+0.01;s.v.multiplyScalar(0.3);s.v.y=Math.abs(s.v.y)*0.3;s.w.multiplyScalar(0.5)}
+    s.m.rotation.x+=s.w.x*dt;s.m.rotation.y+=s.w.y*dt;s.m.rotation.z+=s.w.z*dt;if(s.life<0){scene.remove(s.m);shards.splice(i,1)}}
+}
+
+// ================= vida =================
 function live(dt){
   if(!ready)return;S.t+=dt;const t=S.t;
   const cam=renderer.xr.isPresenting?renderer.xr.getCamera():camera;cam.getWorldPosition(camW);
   Bn.head.getWorldPosition(headW);Bn.pelvis.getWorldPosition(pelW);
-  const dCam=behave(dt);const near=S.near,low=S.low;
-  // respiración
-  S.phase+=dt*TAU*(0.2+0.28*near+0.12*S.walk);const br=(1-Math.cos(S.phase))/2,depth=0.4+0.6*Math.max(near,S.walk*0.6);
+  snoutW.copy(V(0,0,1).applyQuaternion(Bn.head.getWorldQuaternion(Q()))).multiplyScalar(1.3).add(headW);
+  behave(dt);const near=S.near,low=S.low;
+  // respiración (más fuerte cerca, y al estar molesto)
+  const agit=Math.max(near,S.state==='hurt'?1:0,S.state==='greet'?0.8:0);
+  S.phase+=dt*TAU*(0.2+0.28*agit+0.12*S.walk);const br=(1-Math.cos(S.phase))/2,depth=0.4+0.6*Math.max(agit,S.walk*0.6);
   for(const m of morphs)m.morphTargetInfluences[0]=br*depth;
   const cyc=Math.floor(S.phase/TAU);
-  if(cyc!==S.breathN){S.breathN=cyc;if(near>0.35){if(cyc%2===0)play('respira_fuerte',0.45+0.6*near);if(near>0.8)buzz(80)}else if(cyc%2===0)play('respira',0.2+0.3*near)}
+  if(cyc!==S.breathN){S.breathN=cyc;if(agit>0.35){if(cyc%2===0)play('respira_fuerte',Math.min(0.6,0.3+0.4*agit));if(agit>0.8)buzz(80)}else if(cyc%2===0)play('respira',0.2+0.3*near)}
   // olfatear
-  const closeHead=Math.hypot(camW.x-headW.x,camW.y-headW.y,camW.z-headW.z);
-  if(low>0.6&&closeHead<5&&t>S.sniffAt&&S.sniff<0){S.sniff=0;play('olfatea',0.7+0.6*ss(5,1.5,closeHead));buzz([40,90,40,90,40])}
-  let sn=0;if(S.sniff>=0){S.sniff+=dt;sn=S.sniff<1.3?Math.max(0,Math.sin(S.sniff*TAU*3.3))*2.4:0;if(S.sniff>1.6){S.sniff=-1;S.sniffAt=t+3+Math.random()*3}}
-  // cuerpo: agacharse desde la cadera para oler, rebote al pisar, cola
+  let sn=0;if(S.sniff>=0){S.sniff+=dt;sn=S.sniff<1.3?Math.max(0,Math.sin(S.sniff*TAU*3.3))*2.4:0;if(S.sniff>1.6)S.sniff=-1}
+  // rugido con la boca cerrada: se tensa, la garganta se infla, ojos entrecerrados
+  let rm=0;if(S.rumble>=0){S.rumble+=dt;rm=ss(0,0.5,S.rumble)*(1-ss(2.8,3.8,S.rumble));if(S.rumble>3.9)S.rumble=-1}
+  const quiver=Math.sin(t*TAU*9)*rm*0.7;
+  // sacudida de cabeza tras el golpe
+  let shk=0,shr=0;if(S.shake>=0){S.shake+=dt;const u=S.shake;shk=Math.sin(u*TAU*2.6)*20*Math.exp(-u*1.6)*ss(0,0.15,u);shr=Math.sin(u*TAU*2.6+1)*12*Math.exp(-u*1.6);if(u>2.4)S.shake=-1}
+  S.jerk=Math.max(0,S.jerk-dt*3);const jk=S.jerk*S.jerk;
   S.bob=Math.max(0,S.bob-dt*4);const swingL=legs.A.swing>=0?1:legs.B.swing>=0?-1:0;
-  Bn.root.position.y=(-S.bob*0.07-low*0.45+0.05*S.walk)/MS;
-  setRot(Bn.pelvis,0.12*S.yaw+2*S.walk*Math.sin(S.tailPh),0.5*br*depth+low*16,2.2*swingL*S.walk+1.2*Math.sin(t*TAU/8)*(1-S.walk));
-  setRot(Bn.chest,0.15*S.yaw,-1.6*br*depth+low*9,0);
-  setRot(Bn.neck,0.5*S.yaw,0.5*S.pitch+1.2*br*depth+low*12-3*S.walk,0);
-  setRot(Bn.head,0.3*S.yaw,0.5*S.pitch-sn-low*4,0.05*S.yaw);
-  S.tailPh+=dt*TAU*(0.13+0.42*S.walk);
-  for(let i=0;i<4;i++){const ph=S.tailPh-i*0.65;setRot(Bn['tail'+i],(4+3.2*i)*(1+0.7*S.walk)*Math.sin(ph)-0.12*S.yaw*(i+1)/2,0.8*Math.sin(S.phase-i*0.6)*depth+1.5*S.walk-low*2,0)}
-  // parpadeo
+  Bn.root.position.y=(-S.bob*0.07-low*0.45+0.05*S.walk-rm*0.12)/MS;
+  setRot(Bn.pelvis,0.12*S.yaw+2*S.walk*Math.sin(S.tailPh),0.5*br*depth+low*16+rm*3,2.2*swingL*S.walk+1.2*Math.sin(t*TAU/8)*(1-S.walk));
+  setRot(Bn.chest,0.15*S.yaw,-1.6*br*depth+low*9-rm*2,0);
+  setRot(Bn.neck,0.5*S.yaw+shk*0.4,0.5*S.pitch+1.2*br*depth+low*12-3*S.walk+rm*6+quiver*0.5-jk*14,shr*0.3);
+  setRot(Bn.head,0.3*S.yaw+shk*0.6,0.5*S.pitch-sn-low*4+rm*5+quiver-jk*10,0.05*S.yaw+shr);
+  for(const m of morphs)m.morphTargetInfluences[0]=Math.min(1.25,br*depth+rm*0.6);
+  S.tailPh+=dt*TAU*(0.13+0.42*S.walk+0.2*rm);
+  for(let i=0;i<4;i++){const ph=S.tailPh-i*0.65;setRot(Bn['tail'+i],(4+3.2*i)*(1+0.7*S.walk+0.6*rm)*Math.sin(ph)-0.12*S.yaw*(i+1)/2,0.8*Math.sin(S.phase-i*0.6)*depth+1.5*S.walk-low*2+rm*2,0)}
+  // párpados
   if(S.blink<0&&t>S.blinkAt)S.blink=0;
   let lid=0;if(S.blink>=0){S.blink+=dt;const d=S.blink;lid=d<0.08?d/0.08:d<0.16?1:Math.max(0,1-(d-0.16)/0.14);if(d>0.3){S.blink=-1;S.blinkAt=t+(Math.random()<0.25?0.25:2.5+Math.random()*4)}}
-  Bn.lidL.scale.y=Bn.lidR.scale.y=Math.max(0.001,lid);
-  // pasos y piernas
+  S.shut=Math.max(0,S.shut-dt);
+  Bn.lidL.scale.y=Bn.lidR.scale.y=Math.max(0.001,lid,S.shut>0?1:0,rm*0.5);
   feet(dt);dino.updateMatrixWorld(true);legIK();
-  // mirada: corrige hacia el niño (o mira alrededor)
+  // mirada
   const hq=Bn.head.getWorldQuaternion(Q());const hf=V(0,0,1).applyQuaternion(hq);Bn.head.getWorldPosition(headW);
-  const lf=hf.applyQuaternion(dino.quaternion.clone().invert()),lc=local(camW).sub(local(headW));
-  const camAng=yawOf(local(camW).sub(local(pelW)));
-  const watch=dCam<25&&Math.abs(camAng)<110&&(S.state==='sniff'||S.walk<0.5||Math.sin(t*0.3)>0.3);
   let ty,tp;
-  if(watch){ty=S.yaw+wrap((yawOf(lc)-yawOf(lf))*D2R)/D2R;tp=S.pitch+(pitchOf(lc)-pitchOf(lf))}
-  else{ty=S.walk>0.3?S.turn*40:22*Math.sin(t*0.23)+10*Math.sin(t*0.61);tp=3*Math.sin(t*0.4)}
-  ty=clamp(ty,-50,50);tp=clamp(tp,-15,S.state==='sniff'?30:38);const k=Math.min(1,dt*(watch?1.5:0.7));S.yaw+=(ty-S.yaw)*k;S.pitch+=(tp-S.pitch)*k;
+  if(S.lookAt){const lf=hf.applyQuaternion(dino.quaternion.clone().invert()),lc=local(S.lookAt).sub(local(headW));
+    ty=S.yaw+wrap((yawOf(lc)-yawOf(lf))*D2R)/D2R;tp=S.pitch+(pitchOf(lc)-pitchOf(lf))}
+  else{ty=S.walk>0.3?S.turn*40:22*Math.sin(t*0.23)+10*Math.sin(t*0.61);tp=3*Math.sin(t*0.4)-(S.sniff>=0&&S.state==='idle'?8:0)}
+  ty=clamp(ty,-55,55);tp=clamp(tp,-18,32);const k=Math.min(1,dt*(S.lookAt?1.6:0.7));S.yaw+=(ty-S.yaw)*k;S.pitch+=(tp-S.pitch)*k;
 }
 
-// ---------- realidad aumentada ----------
+// ================= mensajes =================
+let msgT=0;function msg(s,dur=0){$('msg').textContent=s;$('msg').style.display='block';msgT=dur?S.t+dur:0}
+
+// ================= realidad aumentada =================
 const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.45,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));ring.matrixAutoUpdate=false;ring.visible=false;scene.add(ring);
 let hitSrc=null,session=null,placed=false;
+const ov=$('ov'),pad=$('pad');
+ov.addEventListener('beforexrselect',e=>{if(placed||e.target.closest('#bar'))e.preventDefault()});
+document.querySelectorAll('#ov .it').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();current=b.dataset.it;document.querySelectorAll('#ov .it').forEach(x=>x.classList.toggle('on',x===b))}));
+$('mover').onclick=e=>{e.stopPropagation();placed=false;pad.style.pointerEvents='none';msg('Apunta al suelo y toca la pantalla para ponerlo en otro lugar.')};
+let sw=null;
+pad.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY,t:performance.now(),px:e.clientX,py:e.clientY,pt:performance.now()}});
+pad.addEventListener('pointermove',e=>{if(!sw)return;const n=performance.now();if(n-sw.pt>40){sw.x=sw.px;sw.y=sw.py;sw.t=sw.pt;sw.px=e.clientX;sw.py=e.clientY;sw.pt=n}});
+pad.addEventListener('pointerup',e=>{if(!sw)return;const n=performance.now(),dt=Math.max(16,n-sw.t)/1000;const vx=(e.clientX-sw.x)/dt,vy=(e.clientY-sw.y)/dt;
+  if(vy<-250)throwItem(vx,vy);sw=null});
 $('go').onclick=async()=>{
-  if(!actx)loadSounds();else actx.resume();
+  await loadSounds();actx.resume();
   if(!arOK){show(inApp?'⚠️ Ábrelo en Chrome para usar la cámara.':'Este teléfono no permite la cámara 3D desde aquí. Ábrelo en Chrome en un Android.');return}
-  try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','local-floor'],domOverlay:{root:$('ov')}})}
+  try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','local-floor'],domOverlay:{root:ov}})}
   catch(e){show('❌ No se pudo abrir la cámara: '+e.message);return}
-  $('ov').style.display='block';dino.visible=false;ground.visible=false;placed=false;
+  ov.style.display='block';dino.visible=false;ground.visible=false;placed=false;pad.style.pointerEvents='none';
   renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
   hitSrc=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
-  session.addEventListener('select',()=>{if(!ring.visible)return;
-    dino.position.setFromMatrixPosition(ring.matrix);S.C.copy(dino.position);
+  if(!mic&&navigator.permissions)navigator.permissions.query({name:'microphone'}).then(r=>{if(r.state==='granted')startMic()}).catch(()=>{});
+  session.addEventListener('select',()=>{if(placed||!ring.visible)return;
+    dino.position.setFromMatrixPosition(ring.matrix);groundY=dino.position.y;S.C.copy(dino.position);
     renderer.xr.getCamera().getWorldPosition(camW);const d=camW.clone().sub(dino.position);d.y=0;d.normalize();
     const f=d.applyAxisAngle(ax.y,70*D2R);dino.rotation.set(0,Math.atan2(-f.z,f.x),0);
-    S.state='idle';S.timer=2;S.speed=0;S.turn=0;resetFeet();
-    dino.visible=true;placed=true;$('msg').textContent='¡Ahí está! Siente sus pisadas… y acércate despacio a su cabeza.'});
-  session.addEventListener('end',()=>{$('ov').style.display='none';hitSrc=null;ring.visible=false;dino.position.set(0,0,0);dino.rotation.set(0,0,0);S.C.set(0,0,0);resetFeet();dino.visible=true;ground.visible=true;
+    setState('idle',2);S.speed=0;S.turn=0;resetFeet();
+    dino.visible=true;placed=true;pad.style.pointerEvents='auto';
+    msg('¡Ahí está! Desliza el dedo hacia arriba para lanzar 🪨⚽🍾 · Grítale "¡hey!" para que venga',7)});
+  session.addEventListener('end',()=>{ov.style.display='none';hitSrc=null;ring.visible=false;placed=false;dino.position.set(0,0,0);dino.rotation.set(0,0,0);groundY=0;S.C.set(0,0,0);
+    for(const it of items)kill(it);items.length=0;resetFeet();dino.visible=true;ground.visible=true;
     renderer.setSize(view.clientWidth,view.clientHeight);show('✅ Listo. Toca "Verlo en mi patio" para volver a verlo.')});
 };
-$('salir').onclick=()=>session&&session.end();
+$('micbtn').onclick=async()=>{await loadSounds();actx.resume();await startMic();$('micbtn').textContent=mic?'🎤 Micrófono listo ✅ Grítale "¡hey!" en el patio':'❌ No se pudo usar el micrófono';};
+$('salir').onclick=e=>{e.stopPropagation();session&&session.end()};
 
 const clock=new THREE.Clock();let follow=V();
 renderer.setAnimationLoop((ts,frame)=>{
   const dt=Math.min(0.05,clock.getDelta());
-  if(frame&&hitSrc){const r=frame.getHitTestResults(hitSrc);if(r.length){ring.visible=!placed||true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);if(!placed)$('msg').textContent='Toca la pantalla para poner al tiranosaurio ahí.'}else ring.visible=false;if(placed)ring.visible=false}
-  else{follow.lerp(V(dino.position.x+1.5,2.4,dino.position.z),Math.min(1,dt*1.5));const d=follow.clone().sub(controls.target);controls.target.add(d);camera.position.add(d);controls.update()}
-  if(!placed&&renderer.xr.isPresenting){}else live(dt);
+  if(frame&&hitSrc){const r=frame.getHitTestResults(hitSrc);
+    if(!placed&&r.length){ring.visible=true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);if(!msgT)$('msg').textContent='Toca la pantalla para poner al tiranosaurio ahí.'}else ring.visible=false}
+  else if(!renderer.xr.isPresenting&&controls.enabled){follow.lerp(V(dino.position.x+1.5,2.4,dino.position.z),Math.min(1,dt*1.5));const d=follow.clone().sub(controls.target);controls.target.add(d);camera.position.add(d);controls.update()}
+  if(!renderer.xr.isPresenting||placed){live(dt);physics(dt)}
+  if(msgT&&S.t>msgT){msgT=0;if(placed)$('msg').style.display='none'}
   renderer.render(scene,camera);
 });
 addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight)});
+if(location.search.includes('debug'))window.__T={S,legs,Bn,dino,camera,controls,items,live,physics,throwItem,setCurrent:c=>current=c,setState,step:(n,dt)=>{for(let i=0;i<n;i++){live(dt);physics(dt)}}};
 
 </script>
 </body></html>
