@@ -1,34 +1,388 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Compsognathus en tu cuarto (prueba)</title>
-<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<html lang="es"><head><meta name="robots" content="noindex"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Compsognathus en tu patio (prueba)</title>
 <style>
-html,body{margin:0;height:100%;background:#e9efe0;font-family:system-ui,sans-serif;color:#2a1a10}
-model-viewer{width:100%;height:78vh;--poster-color:transparent}
-h1{margin:18px 20px 4px;font-size:24px}p{margin:0 20px;color:#6b5646}
-.ar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#3e8a2a;color:#fff;border:0;border-radius:999px;padding:16px 26px;font-size:18px;font-weight:700;box-shadow:0 8px 24px #0004}
-.alt{display:block;text-align:center;margin:10px 20px 20px;color:#6b5646;font-size:14px}
-</style></head><body>
-<h1>Compsognathus (prueba)</h1><p>Medía como 1 metro. Toca el botón y apunta la cámara al piso.</p>
-<model-viewer src="compsognathus.glb"
- alt="Compsognathus en 3D" ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor" xr-environment camera-controls auto-rotate shadow-intensity="1" exposure="1.05" touch-action="pan-y">
- <button slot="ar-button" class="ar">📷 Verlo en mi cuarto</button>
-</model-viewer>
-<a class="alt" style="font-size:17px;font-weight:700" href="intent://arvr.google.com/scene-viewer/1.0?file=https%3A%2F%2Fcharlis88.github.io%2Flibro-animales%2Fprueba-compsognathus%2Fcompsognathus.glb&mode=ar_only&resizable=false&title=Compsognathus#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.ar.core;end;">Opción 1: abrir con la cámara (Android)</a>
-<a class="alt" style="font-size:17px;font-weight:700" href="intent://arvr.google.com/scene-viewer/1.0?file=https%3A%2F%2Fcharlis88.github.io%2Flibro-animales%2Fprueba-compsognathus%2Fcompsognathus.glb&mode=ar_preferred&resizable=false&title=Compsognathus#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fdevelopers.google.com%2Far;end;">Opción 2: abrir con la app de Google</a>
-<div id="st" style="margin:6px 20px;padding:10px 14px;border-radius:12px;background:#fff;font-size:15px">Revisando tu teléfono…</div>
-<a class="alt" href="https://play.google.com/store/apps/details?id=com.google.ar.core">Instalar o actualizar "Google Play Services for AR"</a>
-<script>
-const st=document.getElementById('st'),mv=document.querySelector('model-viewer');
-const ua=navigator.userAgent, inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\//.test(ua);
-function show(t){st.textContent=t}
-mv.addEventListener('load',()=>{
- if(!mv.canActivateAR&&/Android/.test(ua)&&!inApp){show('❌ Este Chrome no permite la cámara 3D directa. Prueba la opción 1 o 2 de abajo.');return}
- if(inApp) show('⚠️ Estás dentro de otra app. Toca los 3 puntitos ⋮ y elige "Abrir en Chrome".');
- else if(!/Android/.test(ua)) show('Ábrelo en tu teléfono Android para usar la cámara.');
- else show('✅ Listo. Toca el botón verde "Verlo en mi cuarto" y apunta al piso.');
+html,body{margin:0;height:100%;background:#1c2612;font-family:system-ui,sans-serif;color:#fff}
+.page{padding:18px;max-width:560px;margin:0 auto}
+h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.35;opacity:.92}
+#view{position:relative;width:100%;height:46vh;border-radius:16px;overflow:hidden;background:radial-gradient(#56693d,#2c3a1d)}
+#view canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+.btn{display:block;width:100%;margin:14px 0 0;padding:16px;border:0;border-radius:999px;font:800 19px system-ui;background:linear-gradient(#ffe28a,#f2b01e);color:#2b1a05;box-shadow:0 5px 0 #8a5a08}
+#st{margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff;color:#2a1a10;font-size:15px}
+.dato{margin-top:12px;font-size:15px;background:rgba(255,255,255,.08);padding:10px 14px;border-radius:12px}
+#ov{position:fixed;inset:0;display:none;pointer-events:none}
+#ov .msg{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center;font:700 16px system-ui;background:rgba(0,0,0,.5);padding:10px;border-radius:12px}
+#ov .bar{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;align-items:center;pointer-events:auto}
+#ov button{border:0;border-radius:999px;padding:12px 16px;font:800 17px system-ui;background:rgba(255,255,255,.88);color:#222;min-width:54px;min-height:54px}
+#ov .it{font-size:28px;padding:8px 14px}#ov .it.on{background:#ffe28a;box-shadow:0 0 0 3px #f2b01e}
+#ov #salir{background:#e2532b;color:#fff}
+#pad{position:absolute;inset:0;pointer-events:none;touch-action:none}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:300 44px system-ui;color:rgba(255,255,255,.85);text-shadow:0 0 4px #000}
+#mic{position:absolute;top:calc(80px + env(safe-area-inset-top));right:12px;display:none;align-items:center;gap:6px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:999px;font-size:20px}#micbar{width:70px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}#miclv{height:100%;width:0;background:#7CFC7C}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div class="page">
+<h1>🦖 Compsognathus en tu patio</h1>
+<p>Un dinosaurio pequeñito, de verdad: <b>1 metro</b> de largo contando la cola y su cadera llega a unos <b>21 cm</b>, como un pavo. Vivió hace 150 millones de años y cazaba lagartijas y animalitos.</p>
+<div id="view"></div>
+<button class="btn" id="micbtn" style="background:linear-gradient(#ffffff,#dfe7d5);box-shadow:0 5px 0 #8a9a70">🎤 Activar micrófono (para poder llamarlo)</button>
+<button class="btn" id="go">📷 Verlo en mi patio</button>
+<div id="st">Cargando el dinosaurio…</div>
+<div class="dato">💡 Sube el volumen. Agáchate para verlo de cerca. Grítale <b>"¡hey!"</b> y vendrá corriendo. Toca 🍖 para lanzarle un pedazo de carne o 🐭 para soltarle un ratón: apunta con la cruz ➕ o toca el suelo donde lo quieres.</div>
+</div>
+<div id="ov">
+  <div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div>
+  <div id="mic"><span>🎤</span><div id="micbar"><div id="miclv"></div></div></div>
+  <div id="pad"></div>
+  <div id="cross">+</div>
+  <div class="bar" id="bar"><button class="it on" data-it="carne">🍖</button><button class="it" data-it="raton">🐭</button><button id="mover">📍</button><button id="salir">Salir</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=id=>document.getElementById(id), st=$('st'), show=t=>st.textContent=t, TAU=Math.PI*2, D2R=Math.PI/180;
+const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion();
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), ease=u=>u*u*(3-2*u), rnd=(a,b)=>a+Math.random()*(b-a);
+let arOK=false;
+
+// ================= escena =================
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(view.clientWidth,view.clientHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.xr.enabled=true;view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+scene.add(new THREE.HemisphereLight(0xfff4e0,0x4a5a30,0.7));
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(3,6,4);scene.add(sun);
+const camera=new THREE.PerspectiveCamera(45,view.clientWidth/view.clientHeight,0.01,100);camera.position.set(1.2,0.9,1.8);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0.2,0);controls.enableDamping=true;controls.minDistance=0.4;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*0.52;controls.update();
+const ground=new THREE.Mesh(new THREE.CircleGeometry(8,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3e5229,transparent:true,opacity:.55}));scene.add(ground);
+const dino=new THREE.Group();scene.add(dino);
+const blobTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(0.75,0.28),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2;shadow.position.set(0.08,0.004,0);dino.add(shadow);
+let groundY=0;
+
+// ================= modelo =================
+let Bn={},arRoot,MS=1,ready=false;const legs={};let hasLids=false;
+new GLTFLoader().load('compsognathus_vivo.glb',g=>{
+  dino.add(g.scene);
+  g.scene.traverse(o=>{if(o.isBone)Bn[o.name]=o;if(o.isMesh)o.frustumCulled=false});
+  hasLids=!!Bn.lidL;arRoot=g.scene.getObjectByName('ar_root');dino.updateMatrixWorld(true);
+  MS=V().setFromMatrixScale(arRoot.matrixWorld).x;
+  for(const L of ['A','B']){
+    const p=n=>Bn[n+L].getWorldPosition(V());
+    const hip=p('hip'),knee=p('knee'),ankle=p('ankle'),ball=p('ball'),toe=p('toe');
+    legs[L]={L,l1:hip.distanceTo(knee),l2:knee.distanceTo(ankle),meta:ball.clone().sub(ankle),toeV:toe.clone().sub(ball),
+      home:ball.clone(),plant:ball.clone(),yaw:0,swing:-1,from:V(),to:V(),fromYaw:0,toYaw:0,lift:0,dur:.2};
+  }
+  // las dos patas a la misma altura de reposo (centradas bajo la cadera)
+  const mid=(legs.A.home.x+legs.B.home.x)/2;legs.A.home.x=legs.B.home.x=mid;
+  ready=true;resetFeet();
+  if(inApp)show('⚠️ Estás dentro de otra app. Ábrelo en Chrome para usar la cámara.');
+  else if(!navigator.xr)show('Gíralo con el dedo. Para la cámara, ábrelo en Chrome en un teléfono Android.');
+  else navigator.xr.isSessionSupported('immersive-ar').then(s=>{arOK=s;show(s?'✅ Listo. Toca "Verlo en mi patio".':'Gíralo con el dedo. Este teléfono no permite la cámara 3D aquí; prueba en Chrome (Android).')}).catch(()=>show('No se pudo revisar la cámara 3D.'));
+},undefined,()=>show('❌ No se pudo cargar el modelo.'));
+function resetFeet(){if(!ready)return;dino.updateMatrixWorld(true);for(const L in legs){const g=legs[L];g.plant.copy(g.home).applyMatrix4(dino.matrixWorld);g.yaw=dino.rotation.y;g.swing=-1}}
+
+// ================= sonidos =================
+let actx=null,master=null;const buf={};
+const SND=['pio','siseo','picoteo','raton','patita'];
+const BLOCK={pio:3,siseo:2,picoteo:1,raton:.7};let blockUntil=0;
+async function loadSounds(){
+  if(actx)return;actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=1;master.connect(actx.destination);
+  await Promise.all(SND.map(async n=>{try{const r=await fetch(n+'.mp3');buf[n]=await actx.decodeAudioData(await r.arrayBuffer())}catch(e){}}));
+}
+function play(n,vol,rate=1){if(!actx||!buf[n])return;const s=actx.createBufferSource(),g=actx.createGain();s.buffer=buf[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(master);s.start();
+  if(BLOCK[n]&&vol>0.2)blockUntil=Math.max(blockUntil,actx.currentTime+BLOCK[n]/rate)}
+renderer.domElement.addEventListener('pointerdown',()=>{if(!actx)loadSounds();else actx.resume()});
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const distVol=(p,max=1)=>clamp(1.3-p.distanceTo(camW)/4,0.15,max);
+
+// ================= micrófono =================
+let mic=null;const micBuf=new Float32Array(1024);let micBase=0.004,micHot=0,lastCall=-99,micAsked=false;
+async function startMic(){
+  if(mic||!navigator.mediaDevices)return;
+  try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=actx.createMediaStreamSource(stream);const an=actx.createAnalyser();an.fftSize=1024;src.connect(an);mic=an;$('mic').style.display='flex';
+  }catch(e){mic=null}
+}
+function listen(){
+  if(!mic)return false;mic.getFloatTimeDomainData(micBuf);let s=0;for(let i=0;i<micBuf.length;i++)s+=micBuf[i]*micBuf[i];const lv=Math.sqrt(s/micBuf.length);
+  $('miclv').style.width=Math.round(clamp(lv/0.12,0,1)*100)+'%';
+  const blocked=actx.currentTime<blockUntil+0.25;
+  if(!blocked&&lv<micBase*3)micBase=micBase*0.99+lv*0.01;
+  if(!blocked&&lv>Math.max(0.022,micBase*5))micHot++;else micHot=0;
+  if(micHot>=2&&S.t-lastCall>3){micHot=0;lastCall=S.t;return true}
+  return false;
+}
+
+// ================= huesos =================
+const ax={x:V(1,0,0),y:V(0,1,0),z:V(0,0,1)},qa=Q(),qb=Q(),qp=Q(),qr=Q(),tv=V(),tw=V();
+function setRot(b,yaw,pitch,roll){if(!b)return;b.quaternion.setFromAxisAngle(ax.y,yaw*D2R);qa.setFromAxisAngle(ax.x,pitch*D2R);b.quaternion.multiply(qa);if(roll){qb.setFromAxisAngle(ax.z,roll*D2R);b.quaternion.multiply(qb)}}
+function aim(bone,child,target){
+  bone.parent.getWorldQuaternion(qp);bone.quaternion.identity();bone.updateMatrixWorld(true);
+  const from=bone.getWorldPosition(V());
+  tv.copy(child.position).normalize().applyQuaternion(qp);tw.copy(target).sub(from).normalize();
+  qr.setFromUnitVectors(tv,tw);bone.quaternion.copy(qp).invert().multiply(qr).multiply(qp);bone.updateMatrixWorld(true);
+}
+const local=w=>dino.worldToLocal(w.clone());
+const yawOf=v=>Math.atan2(-v.z,v.x)/D2R, pitchOf=v=>Math.atan2(-v.y,Math.hypot(v.x,v.z))/D2R;
+const fwd=()=>V(Math.cos(dino.rotation.y),0,-Math.sin(dino.rotation.y));
+
+// ================= estado =================
+const S={t:0,state:'idle',st:0,timer:1.5,target:V(),C:V(),speed:0,turn:0,low:0,yaw:0,pitch:0,roll:0,ty:0,tp:0,tr:0,nextSacc:0,
+  phase:0,blinkAt:2,blink:-1,bob:0,tailPh:0,walk:0,lastStep:'B',lastLand:0,lookAt:null,nextChirp:rnd(3,7),peck:-1,food:null,toss:-1,run:false};
+const camW=V(),headW=V(),pelW=V(),snoutW=V();
+function setState(s,timer=0){S.state=s;S.st=0;S.timer=timer}
+function chirp(v=0.8){play(Math.random()<0.8?'pio':'siseo',v*distVol(headW),rnd(0.95,1.12))}
+function pickTarget(){
+  for(let i=0;i<30;i++){const a=Math.random()*TAU,r=0.5+Math.random()*2.6;const p=V(S.C.x+Math.cos(a)*r,groundY,S.C.z+Math.sin(a)*r);
+    if(Math.hypot(p.x-dino.position.x,p.z-dino.position.z)<0.7)continue;
+    if(Math.hypot(p.x-camW.x,p.z-camW.z)<0.6)continue;S.target.copy(p);return true}
+  return false;
+}
+function approach(p,stop,vmax,chase=false){
+  const dx=p.x-pelW.x,dz=p.z-pelW.z,err=wrap(Math.atan2(-dz,dx)-dino.rotation.y);
+  const ds=Math.hypot(p.x-snoutW.x,p.z-snoutW.z);
+  let wt=clamp(err*3,-3,3),ws=0;
+  if(ds>stop)ws=vmax*clamp(Math.cos(err),0,1)**1.5*(chase?1:ss(stop,stop+0.4,ds));
+  const arrived=ds<=stop+0.03&&Math.abs(err)<30*D2R;
+  return {wt:arrived?0:wt,ws,arrived,err,ds};
+}
+function behave(dt){
+  S.st+=dt;const t=S.t;let ws=0,wt=0,wl=0;S.lookAt=null;
+  const called=listen();
+  if(called&&!['called','eat','hunt'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2);setTimeout(()=>chirp(1),250)}
+  switch(S.state){
+    case 'idle':
+      S.timer-=dt;if(S.timer<=0&&pickTarget()){setState('dart');S.run=Math.random()<0.55}
+      if(t>S.nextChirp){chirp(0.7);S.nextChirp=t+rnd(4,9)}
+      if(S.peck<0&&Math.random()<dt*0.12)S.peck=0;          // picotea el suelo
+      break;
+    case 'dart':{
+      const r=approach(S.target,0.1,S.run?2.1:0.6);ws=r.ws;wt=r.wt;
+      if(r.ds<0.25||S.st>6)setState('idle',rnd(1.2,4));break;}
+    case 'called':{
+      const kid=V(camW.x,groundY,camW.z);const r=approach(kid,0.55,2.1);ws=r.ws;wt=r.wt;S.lookAt=camW.clone();
+      if(r.arrived||S.st>15){setState('greet');chirp(1)}break;}
+    case 'greet':{S.lookAt=camW.clone();const kid=V(camW.x,groundY,camW.z);const r=approach(kid,0.55,0);if(Math.abs(r.err)>30*D2R)wt=r.wt;
+      if(S.st>1.2&&S.st<1.25)chirp(0.9);if(S.st>4.5)setState('idle',2);break;}
+    case 'eat':{const f=S.food;if(!f||!f.alive){setState('idle',1.5);break}
+      if(f.flying){S.lookAt=f.pos.clone();break}
+      const r=approach(f.pos,0.03,2.0);ws=r.ws;wt=r.wt;S.lookAt=f.pos.clone();
+      if(r.ds<0.07&&S.peck<0){S.peck=0;S.food.eatAt=S.t+0.16}
+      if(S.st>12)setState('idle',1);break;}
+    case 'hunt':{const m=mouse;if(!m||m.state!=='run'){setState('idle',1);break}
+      const r=approach(m.pos,0.02,2.4,true);ws=r.ws;wt=r.wt;S.lookAt=m.pos.clone();
+      if(r.ds<0.13){m.state='caught';S.toss=0;setState('swallow');play('picoteo',distVol(headW),1.1);buzz(40)}
+      break;}
+    case 'swallow':if(S.toss<0)setState('idle',1.5);break;
+  }
+  S.speed+=(ws-S.speed)*Math.min(1,dt*4);S.turn+=(wt-S.turn)*Math.min(1,dt*6);
+  dino.rotation.y+=S.turn*dt;dino.position.addScaledVector(fwd(),S.speed*dt);
+  S.walk+=(clamp(S.speed/0.6+Math.abs(S.turn)/2,0,1)-S.walk)*Math.min(1,dt*5);
+}
+
+// ================= pasos =================
+function feet(dt){
+  dino.updateMatrixWorld(true);const f=fwd();
+  for(const L of ['A','B']){const g=legs[L];
+    if(g.swing>=0){g.swing+=dt/g.dur;if(g.swing>=1){g.swing=-1;g.plant.copy(g.to);g.yaw=g.toYaw;S.lastLand=S.t;S.bob=1;
+      play('patita',clamp(0.5-g.plant.distanceTo(camW)/8,0.05,0.5)*(S.speed>1?1:0.6),rnd(0.9,1.2))}}}
+  const running=S.speed>0.9;
+  for(const L of (S.lastStep==='A'?['B','A']:['A','B'])){
+    const g=legs[L],o=legs[L==='A'?'B':'A'];if(g.swing>=0)continue;
+    if(!(o.swing<0||(running&&o.swing>0.72)))continue;
+    if(S.t-S.lastLand<(running?0.0:0.04)&&o.swing<0)continue;
+    const hw=g.home.clone().applyMatrix4(dino.matrixWorld).addScaledVector(f,S.speed*0.07);
+    const err=Math.hypot(hw.x-g.plant.x,hw.z-g.plant.z),yerr=Math.abs(wrap(dino.rotation.y-g.yaw));
+    if(err>(S.speed>0.1?0.045:0.07)||yerr>15*D2R){
+      g.dur=clamp(0.24-0.065*S.speed,0.1,0.24);g.from.copy(g.plant);g.fromYaw=g.yaw;
+      g.to.copy(hw).addScaledVector(f,S.speed*g.dur*0.9);g.to.y=g.plant.y;g.toYaw=dino.rotation.y+S.turn*g.dur;
+      g.lift=0.018+clamp(Math.hypot(g.to.x-g.from.x,g.to.z-g.from.z)*0.12,0,0.045);g.swing=0;S.lastStep=L;break;}
+  }
+}
+const pole=V(),Kp=V(),At=V(),Bt=V(),Tt=V(),Hp=V();
+function legIK(){
+  const f=fwd();
+  for(const L of ['A','B']){
+    const g=legs[L];let yaw=g.yaw,tilt=0;
+    if(g.swing>=0){const u=g.swing,e=ease(u);Bt.lerpVectors(g.from,g.to,e);Bt.y=g.from.y+Math.sin(Math.PI*u)*g.lift;yaw=g.fromYaw+wrap(g.toYaw-g.fromYaw)*e;tilt=Math.sin(Math.PI*Math.min(1,u*1.25))*45}
+    else Bt.copy(g.plant);
+    const ry=yaw-dino.rotation.y;const qy=Q().setFromAxisAngle(ax.y,yaw);const side=V(0,0,1).applyQuaternion(qy);
+    const meta=g.meta.clone().applyQuaternion(qy).applyAxisAngle(side,tilt*D2R);
+    At.copy(Bt).sub(meta);Bn['hip'+L].getWorldPosition(Hp);
+    const d=At.clone().sub(Hp),dl=clamp(d.length(),Math.abs(g.l1-g.l2)+1e-4,g.l1+g.l2-1e-4);d.normalize();At.copy(Hp).addScaledVector(d,dl);
+    const a=(g.l1*g.l1-g.l2*g.l2+dl*dl)/(2*dl),h=Math.sqrt(Math.max(0,g.l1*g.l1-a*a));
+    const pf=f.clone().applyAxisAngle(ax.y,ry);pole.copy(pf).addScaledVector(d,-pf.dot(d)).normalize();
+    Kp.copy(Hp).addScaledVector(d,a).addScaledVector(pole,h);
+    aim(Bn['hip'+L],Bn['knee'+L],Kp);aim(Bn['knee'+L],Bn['ankle'+L],At);aim(Bn['ankle'+L],Bn['ball'+L],Bt);
+    Tt.copy(g.toeV).applyQuaternion(qy);if(g.swing>=0)Tt.applyAxisAngle(side,-tilt*0.7*D2R);Tt.add(Bt);aim(Bn['ball'+L],Bn['toe'+L],Tt);
+  }
+}
+
+// ================= comida y ratón =================
+let current='carne';const foods=[];
+const meatMat=new THREE.MeshStandardMaterial({color:0xa8433a,roughness:0.6}),fatMat=new THREE.MeshStandardMaterial({color:0xf0d6c2,roughness:0.5});
+function makeMeat(){const g=new THREE.Group();const geo=new THREE.DodecahedronGeometry(0.03,1);{const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)*1.4,p.getY(i)*0.7,p.getZ(i))}geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo,meatMat));const f=new THREE.Mesh(new THREE.SphereGeometry(0.012,8,6),fatMat);f.position.set(0.02,0.012,0.006);f.scale.set(1.6,0.6,1);g.add(f);return g}
+const ray=new THREE.Raycaster();
+function aimGround(cx,cy){
+  const xc=renderer.xr.isPresenting?renderer.xr.getCamera():camera;const cam=(xc.cameras&&xc.cameras[0])||xc;
+  ray.setFromCamera({x:cx/innerWidth*2-1,y:-(cy/innerHeight)*2+1},cam);const o=ray.ray.origin,d=ray.ray.direction;
+  if(d.y>-0.02)return null;const t=(groundY-o.y)/d.y;if(t<0||t>15)return null;return o.clone().addScaledVector(d,t);
+}
+function throwMeat(T){
+  const xc=renderer.xr.isPresenting?renderer.xr.getCamera():camera;const cam=(xc.cameras&&xc.cameras[0])||xc;
+  const q=cam.getWorldQuaternion(Q());const start=cam.getWorldPosition(V()).addScaledVector(V(0,0,-1).applyQuaternion(q),0.25).addScaledVector(V(0,1,0).applyQuaternion(q),-0.1);
+  const dx=T.x-start.x,dz=T.z-start.z,dd=Math.hypot(dx,dz),hh=T.y-start.y,g=9.8,v=clamp(2.5+dd*1.2,3,9);
+  const disc=v**4-g*(g*dd*dd+2*hh*v*v);const th=disc>=0?Math.atan2(v*v-Math.sqrt(disc),g*dd):Math.PI/4;
+  const m=makeMeat();m.position.copy(start);scene.add(m);
+  const f={mesh:m,pos:m.position,vel:V(dx/Math.max(dd,1e-3)*v*Math.cos(th),v*Math.sin(th),dz/Math.max(dd,1e-3)*v*Math.cos(th)),alive:true,flying:true,eatAt:0};
+  foods.push(f);if(foods.length>6){const o=foods.shift();o.alive=false;scene.remove(o.mesh)}
+  if(!['called','hunt'].includes(S.state)){S.food=f;setState('eat');setTimeout(()=>chirp(0.8),200)}
+}
+// ratón hecho con código
+const furMat=new THREE.MeshStandardMaterial({color:0x8a7a6a,roughness:0.95}),pinkMat=new THREE.MeshStandardMaterial({color:0xe7a6a0,roughness:0.7}),eyeMat=new THREE.MeshStandardMaterial({color:0x080808,roughness:0.2});
+function makeMouse(){const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.03,16,12),furMat);body.scale.set(1.5,0.8,0.9);body.position.y=0.024;g.add(body);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(0.018,0.045,14).rotateZ(-Math.PI/2),furMat);head.position.set(0.055,0.026,0);g.add(head);
+  for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.CircleGeometry(0.011,12),pinkMat);e.position.set(0.045,0.046,s*0.012);e.rotation.y=Math.PI/2*0.6*s;g.add(e);
+    const ey=new THREE.Mesh(new THREE.SphereGeometry(0.003,6,6),eyeMat);ey.position.set(0.06,0.034,s*0.009);g.add(ey)}
+  const tc=new THREE.CatmullRomCurve3([V(-0.04,0.02,0),V(-0.07,0.012,0.01),V(-0.1,0.006,-0.01),V(-0.13,0.004,0.01)]);
+  const tail=new THREE.Mesh(new THREE.TubeGeometry(tc,16,0.0022,5),pinkMat);g.add(tail);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.003,6,6),pinkMat);nose.position.set(0.078,0.026,0);g.add(nose);
+  g.userData.body=body;return g}
+let mouse=null;
+function dropMouse(T){
+  if(mouse){scene.remove(mouse.g);mouse=null}
+  const g=makeMouse();g.position.set(T.x,groundY+0.4,T.z);g.rotation.y=rnd(0,TAU);scene.add(g);
+  mouse={g,pos:g.position,vy:0,state:'drop',t:0,speed:0};mark.position.set(T.x,groundY+0.003,T.z);mark.visible=true;
+}
+const mark=new THREE.Mesh(new THREE.RingGeometry(0.06,0.085,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));mark.visible=false;scene.add(mark);
+function mouseUpdate(dt){
+  const m=mouse;if(!m)return;m.t+=dt;const g=m.g;
+  if(m.state==='drop'){m.vy-=9.8*dt;g.position.y+=m.vy*dt;if(g.position.y<=groundY){g.position.y=groundY;m.state='run';m.t=0;mark.visible=false;play('raton',distVol(g.position),1);
+      if(!['called'].includes(S.state)){setState('hunt');chirp(1)}}}
+  else if(m.state==='run'){
+    const away=V(g.position.x-pelW.x,0,g.position.z-pelW.z);const dd=away.length();away.normalize();
+    const home=V(S.C.x-g.position.x,0,S.C.z-g.position.z);const far=ss(2.5,4,home.length());home.normalize();
+    const want=away.lerp(home,far).normalize().applyAxisAngle(ax.y,Math.sin(m.t*5)*0.9);
+    const wy=Math.atan2(-want.z,want.x);g.rotation.y+=clamp(wrap(wy-g.rotation.y),-dt*9,dt*9);
+    const panic=dd<1.2?1:0.6;m.speed+=((m.t>6?0.6:1.5)*panic-m.speed)*Math.min(1,dt*6);
+    g.position.x+=Math.cos(g.rotation.y)*m.speed*dt;g.position.z+=-Math.sin(g.rotation.y)*m.speed*dt;
+    g.userData.body.position.y=0.024+Math.abs(Math.sin(m.t*38))*0.006;
+    if(Math.random()<dt*0.8)play('raton',distVol(g.position,0.6),rnd(0.9,1.2));
+  }else if(m.state==='caught'){                             // en el hocico
+    const hq=Bn.head.getWorldQuaternion(Q()),hf=V(0,0,1).applyQuaternion(hq);g.position.copy(snoutW).addScaledVector(V(0,-1,0),0.015);g.rotation.set(0,dino.rotation.y+Math.PI/2,Math.sin(S.t*30)*0.4);
+    if(S.toss>0.55){scene.remove(g);mouse=null}}
+}
+function foodUpdate(dt){
+  for(const f of foods){if(!f.alive)continue;
+    if(f.flying){f.vel.y-=9.8*dt;f.pos.addScaledVector(f.vel,dt);f.mesh.rotation.x+=dt*8;f.mesh.rotation.z+=dt*5;
+      if(f.pos.y<=groundY+0.012){f.pos.y=groundY+0.012;if(Math.abs(f.vel.y)>1){f.vel.y*=-0.25;f.vel.x*=0.4;f.vel.z*=0.4}else{f.flying=false;play('patita',0.25,1.6)}}}
+    if(f.eatAt&&S.t>f.eatAt){f.alive=false;scene.remove(f.mesh);play('picoteo',distVol(headW),1);S.toss=0}
+  }
+}
+
+// ================= vida =================
+function live(dt){
+  if(!ready)return;S.t+=dt;const t=S.t;
+  const cam=renderer.xr.isPresenting?renderer.xr.getCamera():camera;cam.getWorldPosition(camW);
+  Bn.head.getWorldPosition(headW);Bn.pelvis.getWorldPosition(pelW);
+  snoutW.copy(V(0,0,1).applyQuaternion(Bn.head.getWorldQuaternion(Q()))).multiplyScalar(0.075).add(headW);
+  behave(dt);
+  // respiración rápida de animal pequeño
+  S.phase+=dt*TAU*(1.1+1.2*S.walk);const br=Math.sin(S.phase);
+  // picoteo: la cabeza baja rápido al suelo
+  let pk=0;if(S.peck>=0){S.peck+=dt;const u=S.peck;pk=u<0.12?ss(0,0.12,u):u<0.2?1:1-ss(0.2,0.35,u);if(u>0.4){S.peck=-1;if(S.state==='eat'){setState('swallow')}}}
+  // tragar: dos sacudidas de cabeza hacia arriba
+  let ts=0;if(S.toss>=0){S.toss+=dt;const u=S.toss;ts=Math.max(0,Math.sin(u*TAU*1.6))*(u<1.25?1:0);if(u>1.3){S.toss=-1;if(['hunt','swallow','eat'].includes(S.state)){setState('swallow');setTimeout(()=>chirp(0.9),200)}}}
+  // cuerpo
+  S.bob=Math.max(0,S.bob-dt*10);
+  Bn.root.position.y=(-S.bob*0.006+0.004*S.walk-pk*0.01)/MS;
+  setRot(Bn.pelvis,0.1*S.yaw+3*S.walk*Math.sin(S.tailPh),1.2*br*0.3+(S.speed>1?6:2*S.walk)+pk*12,(legs.A.swing>=0?2:legs.B.swing>=0?-2:0)*S.walk);
+  setRot(Bn.chest,0.15*S.yaw,0.8*br+pk*8,0);
+  // cabeza tipo ave: movimientos rápidos y pausas
+  const tgt=S.lookAt;
+  if(tgt){const lc=local(tgt).sub(local(headW));const hq=Bn.head.getWorldQuaternion(Q());const lf=V(0,0,1).applyQuaternion(hq).applyQuaternion(dino.quaternion.clone().invert());
+    S.ty=clamp(S.yaw+wrap((yawOf(lc)-yawOf(lf))*D2R)/D2R,-70,70);S.tp=clamp(S.pitch+(pitchOf(lc)-pitchOf(lf)),-40,55)}
+  else if(t>S.nextSacc){S.nextSacc=t+rnd(0.35,1.6);S.ty=S.walk>0.4?rnd(-12,12):rnd(-55,55);S.tp=rnd(-15,15);S.tr=Math.random()<0.25?rnd(-25,25):0}
+  const k=Math.min(1,dt*(tgt?10:16));S.yaw+=(S.ty-S.yaw)*k;S.pitch+=(S.tp-S.pitch)*k;S.roll+=(S.tr-S.roll)*k;
+  const neckYaw=0.5*S.yaw,headYaw=0.5*S.yaw;
+  setRot(Bn.neck0,neckYaw*0.5,0.3*S.pitch+pk*25-ts*12,0);setRot(Bn.neck1,neckYaw*0.5,0.3*S.pitch+pk*20-ts*14,0);
+  setRot(Bn.head,headYaw,0.4*S.pitch+pk*15-ts*18,S.roll);
+  // cola: rígida y estirada, se mueve poco (equilibrio)
+  S.tailPh+=dt*TAU*(0.4+2.2*S.walk);
+  for(let i=0;i<4;i++){const ph=S.tailPh-i*0.5;setRot(Bn['tail'+i],(2+1.5*i)*(1+S.walk)*Math.sin(ph)-0.1*S.yaw-S.turn*1.2*(i+1),(S.speed>1?-2:0)+0.6*Math.sin(S.phase-i),0)}
+  // parpadeo
+  if(hasLids){if(S.blink<0&&t>S.blinkAt)S.blink=0;let lid=0;if(S.blink>=0){S.blink+=dt;const d=S.blink;lid=d<0.05?d/0.05:d<0.1?1:Math.max(0,1-(d-0.1)/0.08);if(d>0.2){S.blink=-1;S.blinkAt=t+rnd(1.5,5)}}
+    Bn.lidL.scale.y=Bn.lidR.scale.y=Math.max(0.001,lid)}
+  feet(dt);dino.updateMatrixWorld(true);legIK();
+}
+
+// ================= mensajes =================
+let msgT=0;function msg(s,dur=0){$('msg').textContent=s;$('msg').style.display='block';msgT=dur?S.t+dur:0}
+
+// ================= realidad aumentada =================
+const ring=new THREE.Mesh(new THREE.RingGeometry(.06,.08,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe28a}));ring.matrixAutoUpdate=false;ring.visible=false;scene.add(ring);
+const ghost=new THREE.Group();ghost.visible=false;scene.add(ghost);
+{const e=new THREE.Mesh(new THREE.PlaneGeometry(1,0.35).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,color:0xffe28a,transparent:true,opacity:0.95,depthWrite:false}));e.position.x=0.05;ghost.add(e)}
+let hitSrc=null,session=null,placed=false;
+const ov=$('ov'),pad=$('pad');
+ov.addEventListener('beforexrselect',e=>{if(placed||e.target.closest('#bar'))e.preventDefault()});
+function act(cx,cy){const T=aimGround(cx,cy);if(!T){msg('Apunta al suelo 🎯',1.5);return}
+  if(current==='carne')throwMeat(T);else dropMouse(T)}
+document.querySelectorAll('#ov .it').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();current=b.dataset.it;document.querySelectorAll('#ov .it').forEach(x=>x.classList.toggle('on',x===b));
+  if(placed){try{act(innerWidth/2,innerHeight/2)}catch(err){msg('Error: '+err.message,4)}}}));
+pad.addEventListener('pointerup',e=>{try{act(e.clientX,e.clientY)}catch(err){msg('Error: '+err.message,4)}});
+$('mover').onclick=e=>{e.stopPropagation();placed=false;dino.visible=false;pad.style.pointerEvents='none'};
+$('micbtn').onclick=async()=>{await loadSounds();actx.resume();micAsked=true;await startMic();$('micbtn').textContent=mic?'🎤 Micrófono listo ✅':'❌ No se pudo usar el micrófono'};
+$('go').onclick=async()=>{
+  if(!mic&&!micAsked&&arOK&&navigator.mediaDevices){micAsked=true;await loadSounds();actx.resume();show('🎤 Dale "Permitir" al micrófono para que pueda escucharte…');await startMic();
+    $('micbtn').textContent=mic?'🎤 Micrófono listo ✅':'❌ Micrófono no permitido (puedes jugar igual)';show(mic?'✅ Micrófono listo. Ahora toca otra vez "Verlo en mi patio".':'Sin micrófono no podrá escucharte. Toca otra vez "Verlo en mi patio".');return}
+  await loadSounds();actx.resume();
+  if(!arOK){show(inApp?'⚠️ Ábrelo en Chrome para usar la cámara.':'Este teléfono no permite la cámara 3D desde aquí. Ábrelo en Chrome en un Android.');return}
+  try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','local-floor'],domOverlay:{root:ov}})}
+  catch(e){show('❌ No se pudo abrir la cámara: '+e.message);return}
+  ov.style.display='block';dino.visible=false;ground.visible=false;placed=false;pad.style.pointerEvents='none';
+  renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
+  hitSrc=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
+  if(!mic&&navigator.permissions)navigator.permissions.query({name:'microphone'}).then(r=>{if(r.state==='granted')startMic()}).catch(()=>{});
+  session.addEventListener('select',()=>{if(placed||!ghost.visible)return;
+    dino.position.copy(ghost.position);groundY=dino.position.y;S.C.copy(dino.position);dino.rotation.copy(ghost.rotation);ghost.visible=false;
+    setState('idle',2);S.speed=0;S.turn=0;resetFeet();dino.visible=true;placed=true;pad.style.pointerEvents='auto';chirp(1);
+    msg('¡Ahí está! Agáchate y míralo de cerca. Toca 🍖 o 🐭 (o toca el suelo) para darle de comer. Grítale "¡hey!" para que venga.',8)});
+  session.addEventListener('end',()=>{ov.style.display='none';hitSrc=null;ring.visible=false;placed=false;dino.position.set(0,0,0);dino.rotation.set(0,0,0);groundY=0;S.C.set(0,0,0);
+    for(const f of foods){scene.remove(f.mesh)}foods.length=0;if(mouse){scene.remove(mouse.g);mouse=null}resetFeet();dino.visible=true;ground.visible=true;
+    renderer.setSize(view.clientWidth,view.clientHeight);show('✅ Listo. Toca "Verlo en mi patio" para volver a verlo.')});
+};
+$('salir').onclick=e=>{e.stopPropagation();session&&session.end()};
+
+const clock=new THREE.Clock();let follow=V();
+renderer.setAnimationLoop((ts,frame)=>{
+  const dt=Math.min(0.05,clock.getDelta());
+  if(frame&&hitSrc){const r=frame.getHitTestResults(hitSrc);
+    if(!placed&&r.length){ring.visible=true;ring.matrix.fromArray(r[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix);
+      const hp=V().setFromMatrixPosition(ring.matrix);const c=renderer.xr.getCamera().getWorldPosition(V());const d=V(hp.x-c.x,0,hp.z-c.z);
+      const f=d.clone().normalize().negate().applyAxisAngle(ax.y,75*D2R);ghost.position.copy(hp);ghost.rotation.set(0,Math.atan2(-f.z,f.x),0);ghost.visible=true;
+      if(!msgT)$('msg').textContent='Apunta al suelo donde lo quieres y toca la pantalla ('+d.length().toFixed(1)+' m).'}
+    else{ring.visible=false;ghost.visible=false;if(!placed&&!msgT)$('msg').textContent='Buscando el suelo… mueve el teléfono despacio apuntando al piso.'}}
+  else if(!renderer.xr.isPresenting&&controls.enabled){follow.lerp(V(dino.position.x+0.1,0.2,dino.position.z),Math.min(1,dt*2));const d=follow.clone().sub(controls.target);controls.target.add(d);camera.position.add(d);controls.update()}
+  if(!window.__pause&&(!renderer.xr.isPresenting||placed)){live(dt);foodUpdate(dt);mouseUpdate(dt)}
+  if(msgT&&S.t>msgT){msgT=0;if(placed)$('msg').style.display='none'}
+  renderer.render(scene,camera);
 });
-mv.addEventListener('ar-status',e=>{ if(e.detail.status==='session-started') show('📷 Mueve el teléfono despacio apuntando al piso hasta que aparezca el dinosaurio. Toca la pantalla para colocarlo.'); if(e.detail.status==='failed') show('❌ No se pudo abrir la cámara. Instala "Google Play Services for AR" con el enlace de abajo y vuelve a intentar.'); });
-document.querySelector('.ar').addEventListener('click',()=>show('Abriendo la cámara… si no pasa nada en 5 segundos, instala "Google Play Services for AR" (enlace de abajo).'));
+addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight)});
+
+
 </script>
 </body></html>
