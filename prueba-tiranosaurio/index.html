@@ -89,10 +89,10 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0.8,0.02,0);dino.add(shadow);
 let groundY=0;
 
 // ================= modelo y esqueleto =================
-let Bn={},morphs=[],arRoot,MS=1,ready=false,model=null;const legs={};const fall=new THREE.Group();dino.add(fall);
+let Bn={},morphs=[],arRoot,MS=1,ready=false,model=null,mouthParts=[];const legs={};const fall=new THREE.Group();dino.add(fall);
 new GLTFLoader().load('tiranosaurio_v5.glb',g=>{
   fall.add(g.scene);
-  g.scene.traverse(o=>{if(o.isBone)Bn[o.name]=o;if(o.morphTargetInfluences)morphs.push(o);if(o.isMesh)o.frustumCulled=false});
+  g.scene.traverse(o=>{if(o.isBone)Bn[o.name]=o;if(o.morphTargetInfluences)morphs.push(o);if(o.isMesh){o.frustumCulled=false;if(o.material&&['mouth','teeth'].includes(o.material.name)){mouthParts.push(o);o.visible=false}}});
   model=g.scene;arRoot=g.scene.getObjectByName('ar_root');dino.updateMatrixWorld(true);
   MS=V().setFromMatrixScale(arRoot.matrixWorld).x;
   for(const L of ['A','B']){
@@ -554,7 +554,7 @@ function live(dt){
   setRot(Bn.chest,0.15*S.yaw,-1.6*br*depth+low*9-rm*2+(S.state==='feed'?-6*ss(0.2,1.8,S.st)*(1-ss(4.8,6.2,S.st)):0),0);
   let fp=null;if(S.state==='catch'){fp=catchUpdate(dt);S.yaw+=(0-S.yaw)*Math.min(1,dt*2);S.pitch=fp[0]}
   else if(S.state==='feed'){fp=feedUpdate(dt);S.yaw+=(0-S.yaw)*Math.min(1,dt*2);S.pitch=fp[0]}
-  setRot(Bn.jaw,0,fp?fp[1]:0,0);
+  setRot(Bn.jaw,0,fp?fp[1]:0,0);for(const m of mouthParts)m.visible=!!(fp&&fp[1]>0.5);
   setRot(Bn.neck,0.5*S.yaw+shk*0.4,0.5*S.pitch+1.2*br*depth+low*12-3*S.walk+rm*6+quiver*0.5-jk*14,shr*0.3);
   setRot(Bn.head,0.3*S.yaw+shk*0.6,0.5*S.pitch-sn-low*4+rm*5+quiver-jk*10,0.05*S.yaw+shr);
   for(const m of morphs)m.morphTargetInfluences[0]=Math.min(1.25,br*depth+rm*0.6);
