@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta name="robots" content="noindex"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Tiranosaurio en tu patio (prueba)</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#1c2612;font-family:system-ui,sans-serif;color:#fff}
+.page{padding:18px;max-width:560px;margin:0 auto}
+h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.35;opacity:.92}
+model-viewer{width:100%;height:46vh;background:radial-gradient(#4b5e35,#2c3a1d);border-radius:16px}
+.btn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);border:0;border-radius:999px;padding:14px 22px;font:800 18px system-ui;background:linear-gradient(#ffe28a,#f2b01e);color:#2b1a05;box-shadow:0 5px 0 #8a5a08;white-space:nowrap}
+#st{margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff;color:#2a1a10;font-size:15px}
+.dato{margin-top:12px;font-size:15px;background:rgba(255,255,255,.08);padding:10px 14px;border-radius:12px}
+</style></head><body>
+<div class="page">
+<h1>🦖 Tiranosaurio en tu patio</h1>
+<p>Sal al patio y míralo de su tamaño real: <b>12 metros de largo</b> y unos <b>5 metros de alto</b> con la cabeza levantada.</p>
+<model-viewer src="tiranosaurio.glb" alt="Tiranosaurio rex de tamaño real" ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor"
+  camera-controls auto-rotate shadow-intensity="1.2" exposure="1.1" environment-image="neutral" touch-action="pan-y" camera-orbit="35deg 80deg auto">
+  <button slot="ar-button" class="btn">📷 Verlo en mi patio</button>
+</model-viewer>
+<div id="st">Cargando el tiranosaurio…</div>
+<div class="dato">💡 Párate en un lugar abierto, apunta al suelo y aléjate unos pasos. Es tan grande como un autobús, así que camina alrededor para verlo entero.</div>
+</div>
+<script>
+const st=document.getElementById('st'),mv=document.querySelector('model-viewer');
+const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
+mv.addEventListener('load',()=>{st.textContent=inApp?'⚠️ Ábrelo en Chrome (o Safari en iPhone) para usar la cámara.':mv.canActivateAR?'✅ Listo. Sal al patio y toca el botón.':'Gíralo con el dedo. Para la cámara, ábrelo en un teléfono con Chrome o Safari.'});
+mv.addEventListener('ar-status',e=>{if(e.detail.status==='session-started')st.textContent='📷 Mueve el teléfono despacio apuntando al suelo y toca la pantalla para ponerlo.';if(e.detail.status==='failed')st.textContent='❌ No se pudo abrir la cámara.'});
+</script>
+</body></html>
