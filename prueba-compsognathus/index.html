@@ -27,10 +27,10 @@ h1{margin:0 0 6px;font-size:24px;color:#ffe28a}p{margin:0 0 10px;line-height:1.3
 <h1>🦖 Compsognathus en tu patio</h1>
 <p>Un dinosaurio pequeñito, de verdad: <b>1 metro</b> de largo contando la cola y su cadera llega a unos <b>21 cm</b>, como un pavo. Vivió hace 150 millones de años y cazaba lagartijas y animalitos.</p>
 <div id="view"></div>
-<button class="btn" id="micbtn" style="background:linear-gradient(#ffffff,#dfe7d5);box-shadow:0 5px 0 #8a9a70">🎤 Activar micrófono (para poder llamarlo)</button>
+<button class="btn" id="micbtn" style="background:linear-gradient(#ffffff,#dfe7d5);box-shadow:0 5px 0 #8a9a70">🎤 Activar micrófono (para darle órdenes)</button>
 <button class="btn" id="go">📷 Verlo en mi patio</button>
 <div id="st">Cargando el dinosaurio…</div>
-<div class="dato">💡 Sube el volumen. Agáchate para verlo de cerca. Grítale <b>"¡hey!"</b> y vendrá corriendo. Toca 🍖 para lanzarle un pedazo de carne o 🐭 para soltarle un ratón: apunta con la cruz ➕ o toca el suelo donde lo quieres.</div>
+<div class="dato">💡 Sube el volumen y agáchate para verlo de cerca. <b>Es medio domesticado</b>: dile <b>"¡ven!"</b>, <b>"¡salta!"</b>, <b>"¡siéntate!"</b>, <b>"¡arriba!"</b>, <b>"¡gira!"</b>, <b>"¡canta!"</b> o <b>"¡quieto!"</b> (también en inglés: come, jump, sit, up, spin, speak, stay). Toca 🍖 para lanzarle un pedazo de carne o 🐭 para soltarle un ratón: apunta con la cruz ➕ o toca el suelo donde lo quieres.</div>
 </div>
 <div id="ov">
   <div class="msg" id="msg">Mueve el teléfono despacio apuntando al suelo…</div>
@@ -109,6 +109,7 @@ const distVol=(p,max=1)=>clamp(1.3-p.distanceTo(camW)/4,0.15,max);
 // ================= micrófono =================
 let mic=null;const micBuf=new Float32Array(1024);let micBase=0.004,micHot=0,lastCall=-99,micAsked=false;
 async function startMic(){
+  if(SRec){startVoice();return}
   if(mic||!navigator.mediaDevices)return;
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const src=actx.createMediaStreamSource(stream);const an=actx.createAnalyser();an.fftSize=1024;src.connect(an);mic=an;$('mic').style.display='flex';
@@ -122,6 +123,31 @@ function listen(){
   if(!blocked&&lv>Math.max(0.022,micBase*5))micHot++;else micHot=0;
   if(micHot>=2&&S.t-lastCall>3){micHot=0;lastCall=S.t;return true}
   return false;
+}
+
+// ================= órdenes de voz =================
+const SRec=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOn=false,lastCmd={},heard='';
+const CMDS=[['come',/\b(ven|vente|veni|aqui|hey|ey|oye|come|here)\b/],['jump',/\b(salta|saltar|brinca|brincar|brinco|salto|jump|hop)\b/],
+  ['sit',/\b(sientate|sentate|sentado|sit|echate|acuestate)\b/],['up',/\b(arriba|levantate|parate|up|stand)\b/],
+  ['spin',/\b(gira|girar|vuelta|vueltas|spin|turn|rueda)\b/],['speak',/\b(canta|habla|ladra|speak|sing|talk)\b/],['stay',/\b(quieto|quieta|stay|stop|alto)\b/]];
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function startVoice(){
+  if(!SRec||recOn)return !!SRec;
+  rec=new SRec();rec.lang='es-US';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const txt=norm(e.results[i][0].transcript);
+      for(const [c,re] of CMDS){if(re.test(txt)){const now=performance.now();if(!lastCmd[c]||now-lastCmd[c]>1800){lastCmd[c]=now;heard=txt;command(c)}break}}}};
+  rec.onend=()=>{if(recOn)try{rec.start()}catch(e){}};rec.onerror=e=>{if(e.error==='not-allowed'){recOn=false;msg('No me dieron permiso para escuchar 🎤',3)}};
+  try{rec.start();recOn=true;$('mic').style.display='flex';$('miclv').style.width='100%'}catch(e){recOn=false}
+  return recOn;
+}
+const SAY={come:'¡Ven!',jump:'¡Salta!',sit:'¡Siéntate!',up:'¡Arriba!',spin:'¡Gira!',speak:'¡Canta!',stay:'¡Quieto!'};
+function command(c){
+  if(!ready||(renderer.xr.isPresenting&&!placed))return;
+  msg('🗣️ '+SAY[c],1.6);S.cmd=c;S.ack=0;S.stay=false;S.lastCmdT=S.t;
+  if(S.sitting&&c!=='sit'&&c!=='speak')S.sitting=false;
+  if(c==='come'){setState('called');return}
+  if(c==='stay'){S.stay=true;setState('stay');return}
+  setState('cmd');
 }
 
 // ================= huesos =================
@@ -139,7 +165,7 @@ const fwd=()=>V(Math.cos(dino.rotation.y),0,-Math.sin(dino.rotation.y));
 
 // ================= estado =================
 const S={t:0,state:'idle',st:0,timer:1.5,target:V(),C:V(),speed:0,turn:0,low:0,yaw:0,pitch:0,roll:0,ty:0,tp:0,tr:0,nextSacc:0,
-  phase:0,blinkAt:2,blink:-1,bob:0,tailPh:0,walk:0,lastStep:'B',lastLand:0,lookAt:null,nextChirp:rnd(3,7),peck:-1,food:null,toss:-1,run:false};
+  phase:0,blinkAt:2,blink:-1,bob:0,tailPh:0,walk:0,lastStep:'B',lastLand:0,lookAt:null,nextChirp:rnd(3,7),peck:-1,food:null,toss:-1,run:false,cmd:null,ack:-1,stay:false,sitting:false,sit:0,jumpVy:0,air:false,spinLeft:0,lastCmdT:-99,happy:0};
 const camW=V(),headW=V(),pelW=V(),snoutW=V();
 function setState(s,timer=0){S.state=s;S.st=0;S.timer=timer}
 function chirp(v=0.8){play(Math.random()<0.8?'pio':'siseo',v*distVol(headW),rnd(0.95,1.12))}
@@ -159,18 +185,18 @@ function approach(p,stop,vmax,chase=false){
 }
 function behave(dt){
   S.st+=dt;const t=S.t;let ws=0,wt=0,wl=0;S.lookAt=null;
-  const called=listen();
+  const called=SRec?false:listen();
   if(called&&!['called','eat','hunt'].includes(S.state)){setState('called');msg('¡Te escuchó! Ya viene…',2);setTimeout(()=>chirp(1),250)}
   switch(S.state){
     case 'idle':
-      S.timer-=dt;if(S.timer<=0&&pickTarget()){setState('dart');S.run=Math.random()<0.55}
+      S.timer-=dt;if(S.timer<=0&&!S.sitting&&pickTarget()){setState('dart');S.run=Math.random()<0.55}
       if(t>S.nextChirp){chirp(0.7);S.nextChirp=t+rnd(4,9)}
       if(S.peck<0&&Math.random()<dt*0.12)S.peck=0;          // picotea el suelo
       break;
     case 'dart':{
       const r=approach(S.target,0.1,S.run?2.1:0.6);ws=r.ws;wt=r.wt;
       if(r.ds<0.25||S.st>6)setState('idle',rnd(1.2,4));break;}
-    case 'called':{
+    case 'called':{S.sitting=false;
       const kid=V(camW.x,groundY,camW.z);const r=approach(kid,0.55,2.1);ws=r.ws;wt=r.wt;S.lookAt=camW.clone();
       if(r.arrived||S.st>15){setState('greet');chirp(1)}break;}
     case 'greet':{S.lookAt=camW.clone();const kid=V(camW.x,groundY,camW.z);const r=approach(kid,0.55,0);if(Math.abs(r.err)>30*D2R)wt=r.wt;
@@ -184,7 +210,22 @@ function behave(dt){
       const r=approach(m.pos,0.02,2.4,true);ws=r.ws;wt=r.wt;S.lookAt=m.pos.clone();
       if(r.ds<0.13){m.state='caught';S.toss=0;setState('swallow');play('picoteo',distVol(headW),1.1);buzz(40)}
       break;}
-    case 'swallow':if(S.toss<0)setState('idle',1.5);break;
+    case 'swallow':if(S.toss<0){setState('idle',1.5);if(S.t-S.lastCmdT<10){setTimeout(()=>chirp(1),150);S.happy=1}}break;
+    case 'stay':S.lookAt=camW.clone();if(S.st>12){S.stay=false;setState('idle',2)}break;
+    case 'cmd':{
+      S.lookAt=camW.clone();const kid=V(camW.x,groundY,camW.z);const r=approach(kid,99,0);
+      if(S.st<0.45){if(Math.abs(r.err)>40*D2R)wt=r.wt;break}            // te mira e inclina la cabeza
+      const c=S.cmd;
+      if(c==='jump'){if(!S.air&&S.st<0.5){S.crouch=0}
+        if(!S.air&&S.st>0.7&&!S.jumped){S.jumped=true;S.air=true;S.jumpVy=2.3;play('pio',0.5*distVol(headW),1.3)}
+        if(S.jumped&&!S.air&&S.st>1.2){S.jumped=false;setState('idle',2)}}
+      else if(c==='sit'){S.sitting=true;if(S.st>1.2)setState('sitting')}
+      else if(c==='up'){S.sitting=false;if(S.st>1)setState('idle',2)}
+      else if(c==='spin'){if(S.spinLeft===0&&S.st<0.6)S.spinLeft=TAU;if(S.spinLeft>0){const w=5.5;wt=w;S.spinLeft=Math.max(0,S.spinLeft-w*dt);S.lookAt=null}
+        else if(S.st>0.7){S.spinLeft=0;setState('idle',2);chirp(0.8)}}
+      else if(c==='speak'){S.lookAt=null;if(S.st>0.5&&S.st<0.55)chirp(1);if(S.st>1.8&&S.st<1.85)chirp(1);if(S.st>3)setState(S.sitting?'sitting':'idle',2)}
+      break;}
+    case 'sitting':if(S.st>20){S.sitting=false;setState('idle',2)}break;
   }
   S.speed+=(ws-S.speed)*Math.min(1,dt*4);S.turn+=(wt-S.turn)*Math.min(1,dt*6);
   dino.rotation.y+=S.turn*dt;dino.position.addScaledVector(fwd(),S.speed*dt);
@@ -232,7 +273,9 @@ function legIK(){
 // ================= comida y ratón =================
 let current='carne';const foods=[];
 const meatMat=new THREE.MeshStandardMaterial({color:0xa8433a,roughness:0.6}),fatMat=new THREE.MeshStandardMaterial({color:0xf0d6c2,roughness:0.5});
-function makeMeat(){const g=new THREE.Group();const geo=new THREE.DodecahedronGeometry(0.03,1);{const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)*1.4,p.getY(i)*0.7,p.getZ(i))}geo.computeVertexNormals();
+let meatProto=null,mouseProto=null;
+new GLTFLoader().load('carnecita.glb',g=>meatProto=g.scene,undefined,()=>{});new GLTFLoader().load('ratoncito.glb',g=>mouseProto=g.scene,undefined,()=>{});
+function makeMeat(){if(meatProto){const g=new THREE.Group();const m=meatProto.clone(true);m.position.y=-0.01;g.add(m);return g}const g=new THREE.Group();const geo=new THREE.DodecahedronGeometry(0.03,1);{const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)*1.4,p.getY(i)*0.7,p.getZ(i))}geo.computeVertexNormals();
   g.add(new THREE.Mesh(geo,meatMat));const f=new THREE.Mesh(new THREE.SphereGeometry(0.012,8,6),fatMat);f.position.set(0.02,0.012,0.006);f.scale.set(1.6,0.6,1);g.add(f);return g}
 const ray=new THREE.Raycaster();
 function aimGround(cx,cy){
@@ -248,11 +291,11 @@ function throwMeat(T){
   const m=makeMeat();m.position.copy(start);scene.add(m);
   const f={mesh:m,pos:m.position,vel:V(dx/Math.max(dd,1e-3)*v*Math.cos(th),v*Math.sin(th),dz/Math.max(dd,1e-3)*v*Math.cos(th)),alive:true,flying:true,eatAt:0};
   foods.push(f);if(foods.length>6){const o=foods.shift();o.alive=false;scene.remove(o.mesh)}
-  if(!['called','hunt'].includes(S.state)){S.food=f;setState('eat');setTimeout(()=>chirp(0.8),200)}
+  if(!['called','hunt','cmd'].includes(S.state)){S.sitting=false;S.food=f;setState('eat');setTimeout(()=>chirp(0.8),200)}
 }
 // ratón hecho con código
 const furMat=new THREE.MeshStandardMaterial({color:0x8a7a6a,roughness:0.95}),pinkMat=new THREE.MeshStandardMaterial({color:0xe7a6a0,roughness:0.7}),eyeMat=new THREE.MeshStandardMaterial({color:0x080808,roughness:0.2});
-function makeMouse(){const g=new THREE.Group();
+function makeMouse(){const g=new THREE.Group();if(mouseProto){const m=mouseProto.clone(true);const w=new THREE.Group();w.add(m);g.add(w);const sh=new THREE.Mesh(new THREE.PlaneGeometry(0.13,0.05).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));sh.position.y=0.002;g.add(sh);g.userData.body=w;g.userData.real=true;return g}
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.03,16,12),furMat);body.scale.set(1.5,0.8,0.9);body.position.y=0.024;g.add(body);
   const head=new THREE.Mesh(new THREE.ConeGeometry(0.018,0.045,14).rotateZ(-Math.PI/2),furMat);head.position.set(0.055,0.026,0);g.add(head);
   for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.CircleGeometry(0.011,12),pinkMat);e.position.set(0.045,0.046,s*0.012);e.rotation.y=Math.PI/2*0.6*s;g.add(e);
@@ -271,7 +314,7 @@ const mark=new THREE.Mesh(new THREE.RingGeometry(0.06,0.085,32).rotateX(-Math.PI
 function mouseUpdate(dt){
   const m=mouse;if(!m)return;m.t+=dt;const g=m.g;
   if(m.state==='drop'){m.vy-=9.8*dt;g.position.y+=m.vy*dt;if(g.position.y<=groundY){g.position.y=groundY;m.state='run';m.t=0;mark.visible=false;play('raton',distVol(g.position),1);
-      if(!['called'].includes(S.state)){setState('hunt');chirp(1)}}}
+      if(!['called','cmd'].includes(S.state)){S.sitting=false;setState('hunt');chirp(1)}}}
   else if(m.state==='run'){
     const away=V(g.position.x-pelW.x,0,g.position.z-pelW.z);const dd=away.length();away.normalize();
     const home=V(S.C.x-g.position.x,0,S.C.z-g.position.z);const far=ss(2.5,4,home.length());home.normalize();
@@ -279,7 +322,7 @@ function mouseUpdate(dt){
     const wy=Math.atan2(-want.z,want.x);g.rotation.y+=clamp(wrap(wy-g.rotation.y),-dt*9,dt*9);
     const panic=dd<1.2?1:0.6;m.speed+=((m.t>6?0.6:1.5)*panic-m.speed)*Math.min(1,dt*6);
     g.position.x+=Math.cos(g.rotation.y)*m.speed*dt;g.position.z+=-Math.sin(g.rotation.y)*m.speed*dt;
-    g.userData.body.position.y=0.024+Math.abs(Math.sin(m.t*38))*0.006;
+    const bd=g.userData.body;if(g.userData.real){bd.position.y=Math.abs(Math.sin(m.t*38))*0.008;bd.rotation.y=Math.sin(m.t*19)*0.15;bd.rotation.z=Math.sin(m.t*38)*0.06}else bd.position.y=0.024+Math.abs(Math.sin(m.t*38))*0.006;
     if(Math.random()<dt*0.8)play('raton',distVol(g.position,0.6),rnd(0.9,1.2));
   }else if(m.state==='caught'){                             // en el hocico
     const hq=Bn.head.getWorldQuaternion(Q()),hf=V(0,0,1).applyQuaternion(hq);g.position.copy(snoutW).addScaledVector(V(0,-1,0),0.015);g.rotation.set(0,dino.rotation.y+Math.PI/2,Math.sin(S.t*30)*0.4);
@@ -308,8 +351,13 @@ function live(dt){
   let ts=0;if(S.toss>=0){S.toss+=dt;const u=S.toss;ts=Math.max(0,Math.sin(u*TAU*1.6))*(u<1.25?1:0);if(u>1.3){S.toss=-1;if(['hunt','swallow','eat'].includes(S.state)){setState('swallow');setTimeout(()=>chirp(0.9),200)}}}
   // cuerpo
   S.bob=Math.max(0,S.bob-dt*10);
-  Bn.root.position.y=(-S.bob*0.006+0.004*S.walk-pk*0.01)/MS;
-  setRot(Bn.pelvis,0.1*S.yaw+3*S.walk*Math.sin(S.tailPh),1.2*br*0.3+(S.speed>1?6:2*S.walk)+pk*12,(legs.A.swing>=0?2:legs.B.swing>=0?-2:0)*S.walk);
+  S.sit+=((S.sitting?1:0)-S.sit)*Math.min(1,dt*(S.sitting?2.5:4));
+  // salto: agacharse, despegar, caer
+  let crouch=0;if(S.state==='cmd'&&S.cmd==='jump'&&!S.air&&!S.jumped)crouch=ss(0.45,0.7,S.st);
+  if(S.air){S.jumpVy-=9.8*dt;dino.position.y+=S.jumpVy*dt;if(dino.position.y<=groundY){dino.position.y=groundY;S.air=false;S.bob=2;play('patita',0.6,0.8);resetFeet()}}
+  const tilt=(S.state==='cmd'&&S.st<0.6)||(S.state==='stay'&&S.st<0.6)?25*Math.sin(Math.min(1,S.st/0.3)*Math.PI/2)*(1-ss(0.45,0.6,S.st)):0;
+  Bn.root.position.y=(-S.bob*0.006+0.004*S.walk-pk*0.01-S.sit*0.13-crouch*0.05+(S.air?0.02:0))/MS;
+  setRot(Bn.pelvis,0.1*S.yaw+3*S.walk*Math.sin(S.tailPh),1.2*br*0.3+(S.speed>1?6:2*S.walk)+pk*12-S.sit*6+crouch*8-(S.air?10:0),(legs.A.swing>=0?2:legs.B.swing>=0?-2:0)*S.walk);
   setRot(Bn.chest,0.15*S.yaw,0.8*br+pk*8,0);
   // cabeza tipo ave: movimientos rápidos y pausas
   const tgt=S.lookAt;
@@ -317,16 +365,19 @@ function live(dt){
     S.ty=clamp(S.yaw+wrap((yawOf(lc)-yawOf(lf))*D2R)/D2R,-70,70);S.tp=clamp(S.pitch+(pitchOf(lc)-pitchOf(lf)),-40,55)}
   else if(t>S.nextSacc){S.nextSacc=t+rnd(0.35,1.6);S.ty=S.walk>0.4?rnd(-12,12):rnd(-55,55);S.tp=rnd(-15,15);S.tr=Math.random()<0.25?rnd(-25,25):0}
   const k=Math.min(1,dt*(tgt?10:16));S.yaw+=(S.ty-S.yaw)*k;S.pitch+=(S.tp-S.pitch)*k;S.roll+=(S.tr-S.roll)*k;
+  const sing=S.state==='cmd'&&S.cmd==='speak'?ss(0.2,0.5,S.st)*(1-ss(2.6,3,S.st)):0;
   const neckYaw=0.5*S.yaw,headYaw=0.5*S.yaw;
-  setRot(Bn.neck0,neckYaw*0.5,0.3*S.pitch+pk*25-ts*12,0);setRot(Bn.neck1,neckYaw*0.5,0.3*S.pitch+pk*20-ts*14,0);
-  setRot(Bn.head,headYaw,0.4*S.pitch+pk*15-ts*18,S.roll);
+  setRot(Bn.neck0,neckYaw*0.5,0.3*S.pitch+pk*25-ts*12-sing*20,0);setRot(Bn.neck1,neckYaw*0.5,0.3*S.pitch+pk*20-ts*14-sing*15,0);
+  setRot(Bn.head,headYaw,0.4*S.pitch+pk*15-ts*18-sing*25,S.roll+tilt);
   // cola: rígida y estirada, se mueve poco (equilibrio)
   S.tailPh+=dt*TAU*(0.4+2.2*S.walk);
-  for(let i=0;i<4;i++){const ph=S.tailPh-i*0.5;setRot(Bn['tail'+i],(2+1.5*i)*(1+S.walk)*Math.sin(ph)-0.1*S.yaw-S.turn*1.2*(i+1),(S.speed>1?-2:0)+0.6*Math.sin(S.phase-i),0)}
+  for(let i=0;i<4;i++){const ph=S.tailPh-i*0.5;setRot(Bn['tail'+i],(2+1.5*i)*(1+S.walk)*Math.sin(ph)-0.1*S.yaw-S.turn*1.2*(i+1),(S.speed>1?-2:0)+0.6*Math.sin(S.phase-i)+S.sit*(i===0?4:2),0)}
   // parpadeo
   if(hasLids){if(S.blink<0&&t>S.blinkAt)S.blink=0;let lid=0;if(S.blink>=0){S.blink+=dt;const d=S.blink;lid=d<0.05?d/0.05:d<0.1?1:Math.max(0,1-(d-0.1)/0.08);if(d>0.2){S.blink=-1;S.blinkAt=t+rnd(1.5,5)}}
     Bn.lidL.scale.y=Bn.lidR.scale.y=Math.max(0.001,lid)}
-  feet(dt);dino.updateMatrixWorld(true);legIK();
+  if(S.air){dino.updateMatrixWorld(true);for(const L of ['A','B']){const g=legs[L];g.swing=-1;g.plant.copy(g.home).applyMatrix4(dino.matrixWorld);g.plant.y+=0.05;g.yaw=dino.rotation.y}}
+  else feet(dt);
+  dino.updateMatrixWorld(true);legIK();
 }
 
 // ================= mensajes =================
