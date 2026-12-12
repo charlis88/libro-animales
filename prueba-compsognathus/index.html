@@ -11,7 +11,7 @@ h1{margin:18px 20px 4px;font-size:24px}p{margin:0 20px;color:#6b5646}
 </style></head><body>
 <h1>Compsognathus (prueba)</h1><p>Medía como 1 metro. Toca el botón y apunta la cámara al piso.</p>
 <model-viewer src="compsognathus.glb"
- alt="Compsognathus en 3D" ar ar-modes="scene-viewer webxr quick-look" ar-scale="fixed" camera-controls auto-rotate shadow-intensity="1" exposure="1.05" touch-action="pan-y">
+ alt="Compsognathus en 3D" ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor" xr-environment camera-controls auto-rotate shadow-intensity="1" exposure="1.05" touch-action="pan-y">
  <button slot="ar-button" class="ar">📷 Verlo en mi cuarto</button>
 </model-viewer>
 <a class="alt" style="font-size:17px;font-weight:700" href="intent://arvr.google.com/scene-viewer/1.0?file=https%3A%2F%2Fcharlis88.github.io%2Flibro-animales%2Fprueba-compsognathus%2Fcompsognathus.glb&mode=ar_only&resizable=false&title=Compsognathus#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.ar.core;end;">Opción 1: abrir con la cámara (Android)</a>
@@ -23,11 +23,12 @@ const st=document.getElementById('st'),mv=document.querySelector('model-viewer')
 const ua=navigator.userAgent, inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\//.test(ua);
 function show(t){st.textContent=t}
 mv.addEventListener('load',()=>{
+ if(!mv.canActivateAR&&/Android/.test(ua)&&!inApp){show('❌ Este Chrome no permite la cámara 3D directa. Prueba la opción 1 o 2 de abajo.');return}
  if(inApp) show('⚠️ Estás dentro de otra app. Toca los 3 puntitos ⋮ y elige "Abrir en Chrome".');
  else if(!/Android/.test(ua)) show('Ábrelo en tu teléfono Android para usar la cámara.');
  else show('✅ Listo. Toca el botón verde "Verlo en mi cuarto" y apunta al piso.');
 });
-mv.addEventListener('ar-status',e=>{ if(e.detail.status==='failed') show('❌ No se pudo abrir la cámara. Instala "Google Play Services for AR" con el enlace de abajo y vuelve a intentar.'); });
+mv.addEventListener('ar-status',e=>{ if(e.detail.status==='session-started') show('📷 Mueve el teléfono despacio apuntando al piso hasta que aparezca el dinosaurio. Toca la pantalla para colocarlo.'); if(e.detail.status==='failed') show('❌ No se pudo abrir la cámara. Instala "Google Play Services for AR" con el enlace de abajo y vuelve a intentar.'); });
 document.querySelector('.ar').addEventListener('click',()=>show('Abriendo la cámara… si no pasa nada en 5 segundos, instala "Google Play Services for AR" (enlace de abajo).'));
 </script>
 </body></html>
