@@ -16,10 +16,11 @@ model-viewer{width:100%;height:46vh;background:radial-gradient(#4b5e35,#2c3a1d);
 <h1>🦖 Tiranosaurio en tu patio</h1>
 <p>Sal al patio y míralo de su tamaño real: <b>12 metros de largo</b> y unos <b>5 metros de alto</b> con la cabeza levantada.</p>
 <model-viewer src="tiranosaurio.glb" alt="Tiranosaurio rex de tamaño real" ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor"
-  camera-controls auto-rotate shadow-intensity="1.2" exposure="1.1" environment-image="neutral" touch-action="pan-y" camera-orbit="35deg 80deg auto">
+  camera-controls auto-rotate shadow-intensity="1.2" exposure="1.1" environment-image="neutral" touch-action="pan-y" camera-orbit="35deg 80deg auto" autoplay animation-name="rugido">
   <button slot="ar-button" class="btn">📷 Verlo en mi patio</button>
 </model-viewer>
 <div id="st">Cargando el tiranosaurio…</div>
+<a class="dato" style="display:block;color:#ffe28a;text-decoration:none;font-weight:700" href="holograma.html">🎬 Ver la otra versión (video que ruge como holograma) →</a>
 <div class="dato">💡 Párate en un lugar abierto, apunta al suelo y aléjate unos pasos. Es tan grande como un autobús, así que camina alrededor para verlo entero.</div>
 </div>
 <script>
@@ -27,5 +28,10 @@ const st=document.getElementById('st'),mv=document.querySelector('model-viewer')
 const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
 mv.addEventListener('load',()=>{st.textContent=inApp?'⚠️ Ábrelo en Chrome (o Safari en iPhone) para usar la cámara.':mv.canActivateAR?'✅ Listo. Sal al patio y toca el botón.':'Gíralo con el dedo. Para la cámara, ábrelo en un teléfono con Chrome o Safari.'});
 mv.addEventListener('ar-status',e=>{if(e.detail.status==='session-started')st.textContent='📷 Mueve el teléfono despacio apuntando al suelo y toca la pantalla para ponerlo.';if(e.detail.status==='failed')st.textContent='❌ No se pudo abrir la cámara.'});
+// rugido sincronizado con la animación (ruge a los 2.9 s de cada vuelta de 8 s)
+const roar=new Audio('rugido.mp3');roar.preload='auto';let last=0,unlocked=false;
+function unlock(){if(unlocked)return;unlocked=true;roar.volume=1;roar.play().then(()=>{roar.pause();roar.currentTime=0}).catch(()=>{})}
+document.addEventListener('pointerdown',unlock,{capture:true});mv.querySelector('[slot=ar-button]').addEventListener('click',unlock);
+setInterval(()=>{const t=mv.currentTime%8;if(last<2.9&&t>=2.9&&unlocked){roar.currentTime=0;roar.play().catch(()=>{});if(navigator.vibrate)navigator.vibrate([400,100,700])}last=t},50);
 </script>
 </body></html>
