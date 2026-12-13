@@ -2,7 +2,7 @@
 import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js';
 
 let mom = null, baby = null, momG, babyG, bananaG, ramaG;
-let banana = null, stand = null, busy = false, babyOn = 'back', babyTick = null, hanging = false;
+let banana = null, stand = null, busy = false, babyOn = 'floor', hanging = false;
 const BH = 1.75, HANG_Z = -0.518;   // branch height (m) and clip offset (see rig/mono.py HANG_OFF)
 const say = t => ra.msg(t);
 
@@ -37,26 +37,26 @@ function onPlace(p, yaw) {
   mom = ra.creature(momG, {idle: 'Sentado', walkSpeed: .26, turn: 2.6, accel: 1.2, wander: 1.2, once: ['Salto']});
   mom.pos.copy(p); mom.yaw = yaw; mom.home = p.clone(); ra.world.add(mom.obj); mom.to('Sentado', 0);
   baby = ra.creature(babyG, {idle: 'Parado', walkSpeed: .11, turn: 3, accel: 1, wander: .6});
-  ra.world.add(baby.obj); babyBack();
+  baby.obj.rotation.order = 'YXZ'; ra.world.add(baby.obj); babyFloor();
   ra.play('howl', .7);
-  say('🐒 ¡Hola! Es una mona aullador con su bebé en la espalda. Dile "¡ven!" o usa los botones.');
+  say('🐒 ¡Hola! Es una mona aullador con su bebé al lado. Dile "¡ven!" o usa los botones.');
 }
 // baby positions
-function babyBack() {
-  if (babyTick) detach(ra, babyTick); babyOn = 'back'; baby.free = false; baby.hold('Agarrado'); baby.to('Agarrado', .2);
-  babyTick = attach(ra, baby.obj, mom, 'spine', new THREE.Vector3(0, .025, -.05));
+// the baby always stays on the floor BESIDE its mother (never on top of her)
+const NURSE = {x: 0, z: .03, y: 0};   // upright against mom's belly while she sits
+function babyUpright(on) { baby.obj.rotation.x = on ? -Math.PI / 2 : 0; baby.yOff = on ? NURSE.y : 0 }
+function babyFloor(first = true) {
+  babyOn = 'floor'; babyUpright(false); if (first) { baby.pos.copy(mom.local(.38, 0, -.1)); baby.yaw = mom.yaw }
+  baby.free = true; baby.set('follow', {get: () => mom.local(.38, 0, -.15), near: .2});
 }
-function babyChest() {
-  if (babyTick) detach(ra, babyTick); babyOn = 'chest'; baby.hold('Mamar'); baby.to('Mamar', .2);
-  babyTick = attach(ra, baby.obj, mom, 'chest', new THREE.Vector3(0, -.17, -.07), new THREE.Euler(0, 0, Math.PI));
-}
-function babyFloor() {
-  if (babyTick) { detach(ra, babyTick); babyTick = null } babyOn = 'floor';
-  baby.obj.quaternion.identity(); baby.pos.copy(mom.local(.35, 0, -.1)); baby.yaw = mom.yaw; baby.free = true;
-  baby.set('follow', {get: () => mom.local(.35, 0, -.2), near: .2});
+function babyPlay() {
+  if (babyOn !== 'floor') return; const cp = ra.camFloorPos(); babyOn = 'play';
+  say('🐒 El bebé se acerca a jugar contigo… ¡pero sin alejarse mucho de su mamá!');
+  const back = () => baby.goto(mom.local(.38, 0, -.15), () => { babyFloor(false); say('🐒 ¡De vuelta al lado de mamá!') }, {dist: .15});
+  baby.goto(mom.pos.clone().lerp(cp, .45), () => baby.turnTo(cp, () => baby.act('Salto', 1.1, () => baby.act('Salto', 1.1, back))), {dist: .15});
 }
 // a creature that is stuck to a bone must not be moved by its own update
-const _upd = (c) => { const u = c.update.bind(c); c.update = dt => { if (babyTick && c === baby) { c.mixer.update(dt); return } u(dt) } };
+const _upd = (c) => { const u = c.update.bind(c); c.update = dt => { if (babyOn === 'nurse' && c === baby) { c.mixer.update(dt); return } u(dt) } };
 
 // ---------- props ----------
 function makeStand() {
@@ -81,7 +81,7 @@ function eatBanana() {
 }
 function hang() {
   if (!stand) { ra.ask('rama', 'Toca el piso donde quieres poner la rama'); return }
-  if (hanging) return; busy = ra.busy = true; if (babyOn === 'chest') babyBack();
+  if (hanging) return; busy = ra.busy = true;
   const spot = stand.position.clone(); const dir = stand.userData.dir;
   say('🌳 ¡Va a la rama!');
   mom.goto(spot.clone().addScaledVector(dir, -.3), () => {
@@ -104,9 +104,14 @@ function howl() {
 }
 function nurse() {
   if (hanging) { say('🐒 Primero dile "¡bájate!"'); return } if (busy) return;
-  busy = ra.busy = true; mom.hold('Sentado'); mom.free = false;
-  setTimeout(() => { babyChest(); say('🍼 El bebé se abraza al pecho de su mamá y toma leche. Los bebés toman leche por casi un año.') }, 700);
-  setTimeout(() => { if (babyOn === 'chest') babyBack(); busy = ra.busy = false; mom.free = true; mom.idle(); say('🐒 ¡Listo! Vuelve a la espalda de su mamá: allí viaja por la selva.') }, 10000);
+  busy = ra.busy = true; mom.hold('Sentado'); mom.free = false; babyOn = 'go';
+  say('🍼 ¡Hora de la leche! El bebé va con su mamá…');
+  baby.goto(mom.local(NURSE.x, 0, NURSE.z + .2), () => {
+    babyOn = 'nurse'; baby.pos.copy(mom.local(NURSE.x, 0, NURSE.z)); baby.yaw = mom.yaw + Math.PI; babyUpright(true);
+    baby.obj.position.set(baby.pos.x, baby.yOff, baby.pos.z); baby.obj.rotation.y = baby.yaw; baby.to('Mamar', .3);
+    say('🍼 Se para y se abraza a la barriga de su mamá para tomar leche. Los bebés toman leche casi un año.');
+    mom.act('Sentado', 9, () => { babyUpright(false); baby.pos.copy(mom.local(.38, 0, .1)); baby.yaw = mom.yaw; babyFloor(false); busy = ra.busy = false; mom.free = true; mom.idle(); say('🐒 ¡Barriga llena! En la selva el bebé viaja agarrado a su mamá, pero aquí se queda a su lado.') });
+  }, {dist: .12});
 }
 
 function onButton(id) {
@@ -114,7 +119,7 @@ function onButton(id) {
   if (id === 'cambur') ra.ask('cambur', 'Toca el piso donde quieres poner el cambur');
   else if (id === 'rama') { if (stand && !hanging) hang(); else if (hanging) getDown(); else ra.ask('rama', 'Toca el piso donde quieres poner la rama') }
   else if (id === 'aullar') howl();
-  else if (id === 'bebe') { if (babyOn === 'floor') { babyBack(); say('🐒 El bebé se sube a la espalda de su mamá.') } else { babyFloor(); say('🐒 El bebé se baja a jugar cerca de su mamá.') } }
+  else if (id === 'bebe') babyPlay();
   else if (id === 'mamar') nurse();
 }
 function onTap(id, p) {
