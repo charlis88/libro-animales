@@ -20,6 +20,17 @@ canvas{display:block}
 #mic{position:absolute;right:12px;top:64px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.88);display:flex;align-items:center;justify-content:center;font-size:22px;pointer-events:none;transition:transform .08s}
 #mic.hot{background:#ffd36b}
 #exit{position:absolute;left:12px;top:64px;padding:8px 12px;font-size:14px}
+#bLang{position:absolute;right:66px;top:66px;padding:8px 10px;font-size:20px}
+#bHelp{position:absolute;right:12px;top:118px;padding:8px 12px;font-size:14px}
+#guide{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:86%}
+#gIcon{font-size:64px;animation:sway 1.6s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+#gIcon.tap{animation:tap 1s ease-in-out infinite}
+#gText{margin-top:8px;font-size:21px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 2px #000}
+@keyframes sway{0%,100%{transform:translateX(-40px) rotate(-12deg)}50%{transform:translateX(40px) rotate(12deg)}}
+@keyframes tap{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(14px) scale(.9)}}
+#help{position:absolute;left:10px;right:10px;top:110px;background:rgba(255,255,255,.95);border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.45}
+#help b{color:#8a4b00}
+.b.wait{background:#ffd36b;box-shadow:0 0 0 4px #fff3,0 0 18px 6px #ffd36b}
 .hide{display:none!important}
 </style></head><body>
 <div id="start">
@@ -29,11 +40,16 @@ canvas{display:block}
   <button class="b big green" id="bAR">📷 2. Abrir la cámara</button>
   <button class="b" id="b3D">👀 Ver sin cámara</button>
   <p id="sNote" style="font-size:14px"></p>
+  <p style="font-size:11px;opacity:.7;position:absolute;bottom:8px;left:8px;right:8px">En iPhone usa el XR Engine de Niantic Spatial, Inc. (<a href="xr/LICENSE">licencia</a>).</p>
 </div>
 <div id="ui" class="hide">
   <div id="msg">Cargando…</div>
   <div id="mic">🎤</div>
   <button class="b hide" id="exit">✖ Salir</button>
+  <div id="guide" class="hide"><div id="gIcon">📱</div><div id="gText"></div></div>
+  <div id="help" class="hide"></div>
+  <button class="b" id="bLang">🇪🇸</button>
+  <button class="b" id="bHelp">🗣️ Órdenes</button>
   <div id="bar">
     <button class="b" id="bFood">🍖 Echar comida</button>
     <button class="b" id="bGaz">🦌 Soltar gacela</button>
@@ -56,18 +72,19 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.xr.enabled=true;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.02,200);
+let camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.02,200);
 scene.add(new THREE.HemisphereLight(0xfff6e8,0x8a7a60,1.6));
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(3,6,2);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.5,far:20});scene.add(sun,sun.target);
 const world=new THREE.Group();scene.add(world);           // floor frame (y=0 is floor)
 const shadowGround=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMaterial({opacity:.35}));
 shadowGround.rotation.x=-Math.PI/2;shadowGround.receiveShadow=true;world.add(shadowGround);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{if(eight)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 // ---------- sounds ----------
 const SND={chirp:new Audio('chirp.mp3'),purr:new Audio('purr.mp3')};
 SND.purr.loop=true;
+function unlockAudio(){for(const a of Object.values(SND)){a.muted=true;a.play().then(()=>{a.pause();a.muted=false;a.currentTime=0}).catch(()=>{a.muted=false})}}
 const play=(k,v=1)=>{const a=SND[k];if(!a)return;a.volume=v;a.currentTime=0;a.play().catch(()=>{})};
 
 // ---------- animals ----------
@@ -76,7 +93,7 @@ function setupAnimal(gltf){
   const o=gltf.scene;o.traverse(c=>{if(c.isMesh){c.castShadow=true;c.frustumCulled=false}});
   const extra=o.getObjectByName('carne');if(extra)extra.removeFromParent();
   const mixer=new THREE.AnimationMixer(o);const acts={};
-  for(const cl of gltf.animations){const a=mixer.clipAction(cl);acts[cl.name]=a}
+  for(const cl of gltf.animations){const a=mixer.clipAction(cl);if(cl.name==='Salto'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}acts[cl.name]=a}
   const A={obj:o,mixer,acts,cur:null,pos:new THREE.Vector3(),yaw:0,speed:0,
     to(name,fade=.35,ts=1){const a=acts[name];if(!a)return;a.timeScale=ts;if(this.cur===a)return;a.reset().play();if(this.cur)this.cur.crossFadeTo(a,fade,false);else a.fadeIn(fade);this.cur=a}};
   return A;
@@ -123,34 +140,95 @@ function gaitFor(A,stalk){const s=A.speed;
   else if(s<1.6)A.to('Paso',.3,Math.max(.45,s/WALK));else A.to('Galope',.25,Math.min(1.7,Math.max(.7,s/GALLOP_REF)))}
 function stopTo(A,clip,dt){A.speed=Math.max(0,A.speed-6*dt);if(A.speed<.05)A.to(clip,.45);else gaitFor(A)}
 
-function callCheetah(){
-  if(!cheetah||!placed||C.state==='chase'||C.state==='stalk'||C.state==='feast')return;
-  if(C.state==='eat'){msg('🍖 Está comiendo… ¡no quiere dejar su comida!');return}
+function callCheetah(force){
+  if(!cheetah||!placed||busy())return;
+  if(C.state==='eat'&&!force){msg('🍖 Está comiendo… ¡no quiere dejar su comida!');return}
   play('chirp');C.state='alert';C.t=0;cheetah.to('Alerta',.3);msg('👂 ¡Te escuchó! Ya viene.')}
-function dropFood(){
+function dropFood(at){
   if(!cheetah||!placed||!meatProto||C.state==='chase'||C.state==='stalk'||C.state==='feast')return;
+  if(!at)return askTap('food');
   if(C.meat){world.remove(C.meat)}
-  const p=reticleOK?reticlePos.clone():camForwardPoint(1.3);
+  const p=at.clone();
   const m=meatProto.clone(true);m.position.copy(p);m.rotation.y=Math.random()*6;m.scale.setScalar(.01);world.add(m);
   C.meat=m;C.meatLeft=1;C.bites=0;C.state='toFood';C.t=0;msg('🍖 ¡Huele la comida!')}
-function dropGazelle(){
+function dropGazelle(at){
   if(!cheetah||!placed||!gazGLTF||G.state!=='none')return;
+  if(!at)return askTap('gaz');
   const o=SkelUtils.clone(gazGLTF.scene);const g={scene:o,animations:gazGLTF.animations};gazelle=setupAnimal(g);
-  gazelle.pos.copy(reticleOK?reticlePos:camForwardPoint(5));gazelle.yaw=Math.random()*6;place(gazelle);world.add(gazelle.obj);
+  gazelle.pos.copy(at);gazelle.yaw=Math.random()*6;place(gazelle);world.add(gazelle.obj);
   gazelle.to('Pastar',0);G.state='graze';G.t=0;G.home.copy(gazelle.pos);
   if(C.meat){world.remove(C.meat);C.meat=null}SND.purr.pause();
-  C.state='spot';C.t=0;cheetah.to('Alerta',.3);msg('🦌 ¡Una gacela! La guepardo la vio…')}
+  C.state='spot';C.t=0;cheetah.to('Alerta',.3);msg('🦌 ¡Una gacela! Dile "¡persíguela!" o espera… la guepardo la está mirando.')}
+// ---- tap-to-choose ----
+let pending=null;
+function askTap(kind){pending=kind;$('bFood').classList.toggle('wait',kind==='food');$('bGaz').classList.toggle('wait',kind==='gaz');
+  guide('👆',kind==='food'?'Toca el piso donde quieres tirar la carne':'Toca el piso donde quieres soltar la gacela (lejos, en un lugar abierto)',true)}
+function guide(icon,text,tap){if(!icon){$('guide').classList.add('hide');return}$('guide').classList.remove('hide');$('gIcon').textContent=icon;$('gIcon').classList.toggle('tap',!!tap);$('gText').textContent=text}
+// p: point in world (floor) coordinates, or null if the tap missed the floor
+function onFloorTap(p){
+  if(!placed){if(p)placeCheetah(p);else guide('📱','No encontré el piso ahí. Mueve el teléfono despacio y toca otra vez el piso.');return}
+  if(!pending||!p)return;const k=pending;pending=null;guide(null);$('bFood').classList.remove('wait');$('bGaz').classList.remove('wait');
+  if(k==='food')dropFood(p);else dropGazelle(p)}
+
+// ---- voice commands (es + en) ----
+const CMDS=[
+ ['come',['ven','vente','aqui','aquí','oye','hey','ey','venga','come','here','come here']],
+ ['stay',['quieta','quieto','quedate','quédate','alto','espera','para','stay','stop','wait','freeze']],
+ ['sit',['sientate','siéntate','sentada','sentado','sienta','sit','sit down']],
+ ['lie',['echate','échate','acuestate','acuéstate','acostada','descansa','down','lie down','lay down','rest']],
+ ['jump',['salta','brinca','salto','jump','hop']],
+ ['chase',['persiguela','persíguela','persigue','caza','cazala','cázala','atrapala','atrápala','corre tras','chase','get it','hunt','catch']],
+ ['run',['corre','correr','rapido','rápido','run','go fast','fast']],
+ ['speak',['habla','llama','canta','saluda','speak','talk','say hi','hello','hola']],
+ ['eat',['come la','comete','a comer','eat','food','comida']],
+ ['free',['libre','juega','vete','anda','free','play','go']],
+];
+const norm=t=>' '+t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zñ ]/g,' ').replace(/\s+/g,' ')+' ';
+function findCmd(text){const t=norm(text);let best=null,bi=1e9;
+  for(const [c,ws] of CMDS)for(const w of ws){const i=t.indexOf(' '+norm(w).trim()+' ');if(i>=0&&i<bi){bi=i;best=c}}return best}
+const busy=()=>['chase','stalk','spot','catch','toCarcass','feast'].includes(C.state);
+function command(c){
+  if(!cheetah||!placed)return;
+  if(busy()&&c!=='stay'&&c!=='chase'){msg('🐆 ¡Está ocupada cazando!');return}
+  SND.purr.pause();
+  if(C.state==='eat'&&c!=='eat'&&c!=='stay'){if(C.meat){world.remove(C.meat);C.meat=null}}
+  C.free=(c==='free');
+  switch(c){
+    case 'come':if(C.state==='eat'){C.state='idle'}callCheetah(true);break;
+    case 'stay':C.state='stay';C.t=0;cheetah.speed=0;msg('🧍 Se queda quieta. Dale la vuelta y mírala de cerca.');break;
+    case 'sit':C.state='sit';C.t=0;msg('🐆 ¡Sentada! Así vigila la sabana.');break;
+    case 'lie':C.state='lie';C.t=0;msg('😌 Se echa a descansar. Los guepardos descansan mucho después de correr.');break;
+    case 'jump':C.state='jump';C.t=0;cheetah.speed=0;cheetah.to('Salto',.15);msg('🦘 ¡Salta! Puede saltar varios metros.');break;
+    case 'run':C.state='run';C.t=0;C.runC=cheetah.pos.clone().add(new THREE.Vector3(Math.cos(cheetah.yaw)*2.2,0,-Math.sin(cheetah.yaw)*2.2));C.runA=Math.atan2(cheetah.pos.x-C.runC.x,cheetah.pos.z-C.runC.z);msg('💨 ¡A correr! Necesita espacio.');break;
+    case 'speak':play('chirp');cheetah.to('Alerta',.3);if(C.state==='idle'||C.state==='wander'){C.state='stay';C.t=0}msg('🐆 Los guepardos no rugen: chillan como un pajarito.');break;
+    case 'chase':if(gazelle&&(G.state==='graze')){C.state='chase';C.t=0;G.state='flee';G.t=0;msg('💨 ¡A correr! El guepardo es el animal más rápido de la tierra.')}else msg('🦌 Primero suelta una gacela con el botón 🦌.');break;
+    case 'eat':if(C.meat){C.state='toFood';C.t=0}else dropFood();break;
+    case 'free':C.state='idle';C.t=0;msg('🐾 Anda libre por ahí.');break;
+  }}
+function wanderTarget(){const a=Math.random()*Math.PI*2,r=.8+Math.random()*1.6;return C.home.clone().add(new THREE.Vector3(Math.sin(a)*r,0,Math.cos(a)*r))}
 
 function update(dt){
   if(!cheetah||!placed)return;
   C.t+=dt;G.t+=dt;
   const meatPt=()=>{const p=C.meat.position.clone();return p};
   switch(C.state){
-    case 'idle':stopTo(cheetah,'Quieta',dt);break;
+    case 'idle':stopTo(cheetah,'Quieta',dt);
+      if(C.t>7+Math.random()*0.02*60&&cheetah.speed<.05){const r=Math.random();C.t=0;
+        if(r<.55){C.state='wander';C.target=wanderTarget()}else if(r<.75){C.state='rest';C.restClip=Math.random()<.5?'Sentada':'Echada'}else{cheetah.to('Alerta',.4)}}
+      break;
+    case 'wander':{const d=moveToward(cheetah,C.target,WALK,1.2,dt,2);gaitFor(cheetah);if(d<.3||C.t>12){C.state='idle';C.t=0}break}
+    case 'rest':stopTo(cheetah,C.restClip,dt);if(C.t>10){C.state='idle';C.t=0}break;
+    case 'stay':{stopTo(cheetah,'Quieta',dt);break}
+    case 'sit':stopTo(cheetah,'Sentada',dt);break;
+    case 'lie':stopTo(cheetah,'Echada',dt);break;
+    case 'jump':{const a=(C.t-0.38)/0.5;if(a>0&&a<1){cheetah.pos.x+=Math.sin(cheetah.yaw)*3*dt;cheetah.pos.z+=Math.cos(cheetah.yaw)*3*dt}
+      if(C.t>1.25){C.state='stay';C.t=0;cheetah.to('Quieta',.3)}break}
+    case 'run':{C.runA+=dt*2.4;const tgt=C.runC.clone().add(new THREE.Vector3(Math.sin(C.runA)*2.2,0,Math.cos(C.runA)*2.2));
+      moveToward(cheetah,tgt,6,6,dt,4);gaitFor(cheetah);if(C.t>6.5){C.state='idle';C.t=0}break}
     case 'alert':{cheetah.speed=0;const cp=camFloorPos();cheetah.yaw+=wrap(angTo(cheetah.pos,cp)-cheetah.yaw)*Math.min(1,dt*3);
       if(C.t>1.0){C.state='come';C.t=0}break}
     case 'come':{const cp=camFloorPos();const d=cheetah.pos.distanceTo(cp);
-      if(d<1.25){stopTo(cheetah,'Alerta',dt);if(cheetah.speed<.05){C.state='idle';C.t=0;play('chirp',.8);msg('😺 ¡Aquí está! Llámala otra vez desde otro lado.')}}
+      if(d<1.25){stopTo(cheetah,'Alerta',dt);if(cheetah.speed<.05){C.state='stay';C.t=0;play('chirp',.8);msg('😺 ¡Aquí está! Prueba: "siéntate", "échate", "salta"…')}}
       else{moveToward(cheetah,cp,d>6?3.2:WALK,1.5,dt);gaitFor(cheetah)}break}
     case 'toFood':{const m=C.meat;m.scale.setScalar(Math.min(1,m.scale.x+dt*4));
       const tgt=meatPt();const head=tgt.clone().addScaledVector(new THREE.Vector3(Math.sin(cheetah.yaw),0,Math.cos(cheetah.yaw)),-0.78);
@@ -167,7 +245,7 @@ function update(dt){
         msg('😺 ¡Qué llena quedó! Échale más comida o llámala.')}
       break}
     case 'spot':{cheetah.speed=0;const gp=gazelle.pos;cheetah.yaw+=wrap(angTo(cheetah.pos,gp)-cheetah.yaw)*Math.min(1,dt*3);
-      if(C.t>1.5){C.state='stalk';C.t=0;msg('🐾 Se agacha y se acerca despacito… ¡shhh!')}break}
+      if(C.t>5){C.state='stalk';C.t=0;msg('🐾 Se agacha y se acerca despacito… ¡shhh!')}break}
     case 'stalk':{const gp=gazelle.pos;const d=cheetah.pos.distanceTo(gp);
       moveToward(cheetah,gp,STALK,1,dt,1.5);gaitFor(cheetah,true);
       if(d<7||C.t>4.5){C.state='chase';C.t=0;G.state='flee';G.t=0;G.dir=angTo(cheetah.pos,gp);play('gaz');msg('💨 ¡La gacela la vio! ¡A correr! El guepardo es el animal más rápido de la tierra.')}break}
@@ -203,13 +281,30 @@ function update(dt){
   sun.target.position.copy(cheetah.pos).applyMatrix4(world.matrixWorld);sun.position.copy(sun.target.position).add(new THREE.Vector3(3,6,2));
 }
 
+// ---------- voice: speech recognition (es/en), fallback = loud "hey" ----------
+let lang=(navigator.language||'es').startsWith('en')?'en-US':'es-US',rec=null,recOn=false;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function setLang(l){lang=l;$('bLang').textContent=l.startsWith('en')?'🇺🇸':'🇪🇸';if(rec){try{rec.stop()}catch(e){}}}
+function startVoice(){
+  if(!SR||recOn)return;recOn=true;
+  const mk=()=>{rec=new SR();rec.lang=lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;
+    let lastFire=0;
+    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
+        for(let j=0;j<r.length;j++){const c=findCmd(r[j].transcript);if(c){const now=performance.now();if(now-lastFire>1500){lastFire=now;
+          $('mic').classList.add('hot');setTimeout(()=>$('mic').classList.remove('hot'),500);command(c)}return}}}};
+    rec.onerror=e=>{if(!['no-speech','aborted'].includes(e.error)){recOn=false;voiceFallback=true;if(!analyser)startMic()}};
+    rec.onend=()=>{if(recOn)setTimeout(()=>{try{mk()}catch(e){}},250)};
+    try{rec.start()}catch(e){}};
+  mk()}
+let voiceFallback=!SR;
 // ---------- microphone ("¡hey!") ----------
 let analyser=null,micBuf=null,base=0.01,hot=0,cool=0;
 async function startMic(){
   try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+    if(SR&&!voiceFallback&&!/iPhone|iPad|iPod/.test(navigator.userAgent)){st.getTracks().forEach(t=>t.stop());unlockAudio();$('bMic').textContent='🎤 Micrófono listo ✓';$('bMic').classList.add('ok');return true}
     const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
     const src=ac.createMediaStreamSource(st);analyser=ac.createAnalyser();analyser.fftSize=1024;src.connect(analyser);micBuf=new Float32Array(analyser.fftSize);
-    $('bMic').textContent='🎤 Micrófono listo ✓';$('bMic').classList.add('ok');return true}
+    unlockAudio();$('bMic').textContent='🎤 Micrófono listo ✓';$('bMic').classList.add('ok');return true}
   catch(e){$('bMic').textContent='🎤 Sin micrófono (usa el botón Llamar)';return false}}
 function micTick(dt){
   if(!analyser)return;analyser.getFloatTimeDomainData(micBuf);let s=0;for(let i=0;i<micBuf.length;i++)s+=micBuf[i]*micBuf[i];
@@ -220,7 +315,7 @@ function micTick(dt){
   $('mic').style.transform=`scale(${1+Math.min(.6,rms*6)})`;
   cool-=dt;if(rms>thr){hot+=dt}else hot=Math.max(0,hot-dt*2);
   $('mic').classList.toggle('hot',hot>0);
-  if(hot>0.09&&cool<=0){hot=0;cool=3;callCheetah()}}
+  if(hot>0.09&&cool<=0&&voiceFallback){hot=0;cool=3;callCheetah()}}
 
 // ---------- AR session ----------
 let placed=false,reticleOK=false,hitSource=null,arMode=false;const reticlePos=new THREE.Vector3();
@@ -229,7 +324,7 @@ reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
 async function startAR(){
   if(inApp){$('sNote').textContent='⚠️ Copia el enlace y ábrelo en Chrome para usar la cámara.';return}
   const ok=navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false);
-  if(!ok){$('sNote').textContent='Este teléfono o navegador no abre la cámara 3D. Usa Chrome en Android, o toca "Ver sin cámara".';return}
+  if(!ok)return start8W();
   const session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test','local-floor'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('ui')}})
     .catch(e=>{$('sNote').textContent='❌ No se pudo abrir la cámara: '+e.message;return null});
   if(!session)return;
@@ -237,17 +332,67 @@ async function startAR(){
   $('start').classList.add('hide');$('ui').classList.remove('hide');$('exit').classList.remove('hide');
   scene.background=null;shadowGround.material.opacity=.35;
   const viewer=await session.requestReferenceSpace('viewer');hitSource=await session.requestHitTestSource({space:viewer});
-  msg('📱 Mueve el teléfono despacio apuntando al piso. Cuando salga el círculo, toca la pantalla.');
-  session.addEventListener('select',onTap);
+  tapSource=await session.requestHitTestSourceForTransientInput({profile:'generic-touchscreen'}).catch(()=>null);
+  msg('');guide('📱','Mueve el teléfono despacio de lado a lado, mirando el piso');
+  session.addEventListener('select',()=>onFloorTap(lastTap&&performance.now()-lastTap.t<600?lastTap.p.clone():(!placed&&reticleOK?reticlePos.clone():null)));
   session.addEventListener('end',()=>location.reload());
   await ready;
 }
-function onTap(){if(!placed&&reticleOK)placeCheetah(reticlePos)}
+let tapSource=null,lastTap=null,floorSeen=false;
+function sawFloor(){if(floorSeen)return;floorSeen=true;if(!placed)guide('👆','¡Listo! Toca el piso donde quieres que aparezca la guepardo',true)}
+function toWorld(v){const p=v.clone();world.worldToLocal(p);return p}
 function placeCheetah(p){
   // set the world floor at the hit point height
   world.position.y=p.y+world.position.y;reticlePos.y=0;
-  cheetah.pos.set(p.x,0,p.z);cheetah.yaw=angTo(cheetah.pos,camFloorPos());place(cheetah);world.add(cheetah.obj);placed=true;reticle.visible=false;
-  msg('🐆 ¡Mírala! Mide casi 2 metros. Grita "¡hey!" para llamarla.');play('chirp')}
+  cheetah.pos.set(p.x,0,p.z);C.home=cheetah.pos.clone();cheetah.yaw=angTo(cheetah.pos,camFloorPos());guide(null);place(cheetah);world.add(cheetah.obj);placed=true;reticle.visible=false;
+  msg('🐆 ¡Mírala! Mide casi 2 metros. Dile "¡ven!" o "come!" para llamarla.');play('chirp');startVoice()}
+
+// ---------- iPhone / no-WebXR path: 8th Wall engine (self-hosted, xr/) ----------
+let eight=false;
+function loadScript(src,attrs={}){return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.async=true;sc.crossOrigin='anonymous';
+  for(const k in attrs)sc.setAttribute(k,attrs[k]);sc.onload=res;sc.onerror=()=>rej(new Error('no carga '+src));document.head.appendChild(sc)})}
+async function start8W(){
+  // iOS asks for motion permission; must happen inside the tap
+  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission();
+      if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+  if(!analyser)startMic();
+  $('sNote').textContent='⏳ Cargando la cámara… (la primera vez tarda un poco)';$('bAR').disabled=true;
+  try{
+    window.THREE=THREE;
+    if(!window.XR8){await loadScript('xr/xr.js',{'data-preload-chunks':'slam'});
+      if(!window.XR8)await new Promise(r=>addEventListener('xrloaded',r,{once:true}))}
+    await XR8.loadChunk('slam').catch(()=>{});
+    await ready;
+  }catch(e){$('sNote').textContent='❌ No se pudo cargar la cámara 3D: '+e.message;$('bAR').disabled=false;return}
+  const cv=document.createElement('canvas');cv.id='xrcanvas';Object.assign(cv.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh'});
+  document.body.insertBefore(cv,$('ui'));
+  let last=0;
+  XR8.XrController.configure({scale:'absolute'});
+  XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),{
+    name:'guepardo',
+    onStart:()=>{const xs=XR8.Threejs.xrScene();
+      for(const o of [...scene.children])xs.scene.add(o);
+      camera=xs.camera;camera.near=.02;camera.far=200;camera.updateProjectionMatrix();
+      xs.renderer.shadowMap.enabled=true;xs.renderer.shadowMap.type=THREE.PCFSoftShadowMap;xs.renderer.outputColorSpace=THREE.SRGBColorSpace;
+      camera.position.set(0,1.4,0);XR8.XrController.updateCameraProjectionMatrix({origin:camera.position,facing:camera.quaternion});
+      eight=true;renderer.setAnimationLoop(null);renderer.domElement.style.display='none';
+      $('start').classList.add('hide');$('ui').classList.remove('hide');
+      msg('');
+      const tap8=(x,y)=>{const hits=XR8.XrController.hitTest(x/innerWidth,y/innerHeight,['DETECTED_SURFACE','ESTIMATED_SURFACE','FEATURE_POINT'])||[];
+        const h=hits.find(q=>q.type!=='FEATURE_POINT')||hits[0];if(!h)return onFloorTap(null);const v=new THREE.Vector3(h.position.x,h.position.y,h.position.z);onFloorTap(placed?toWorld(v).setY(0):v)};
+      cv.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(t)tap8(t.clientX,t.clientY)},{passive:true});
+      guide('📱','Mueve el teléfono despacio de lado a lado, mirando el piso');setTimeout(sawFloor,3500)},
+    onUpdate:()=>{const now=performance.now();const dt=last?Math.min(.05,(now-last)/1000):0;last=now;
+      const hits=XR8.XrController.hitTest(.5,.62,['DETECTED_SURFACE','ESTIMATED_SURFACE','FEATURE_POINT'])||[];
+      const h=hits.find(x=>x.type!=='FEATURE_POINT')||hits[0];
+      if(h){const q=h.position;if(h.type!=='FEATURE_POINT')sawFloor();if(!placed){reticle.matrix.makeTranslation(q.x,q.y,q.z);reticle.visible=true;reticlePos.set(q.x,q.y,q.z);reticleOK=true}
+        else{reticlePos.set(q.x,q.y,q.z);world.worldToLocal(reticlePos);reticlePos.y=0;reticleOK=reticlePos.distanceTo(camFloorPos())<30}}
+      else{reticleOK=false;if(!placed)reticle.visible=false}
+      micTick(dt);update(dt)},
+    onCameraStatusChange:({status})=>{if(status==='failed')$('sNote').textContent='❌ No se pudo abrir la cámara. Revisa el permiso de cámara en Safari.'},
+  }]);
+  XR8.run({canvas:cv,allowedDevices:XR8.XrConfig.device().ANY});
+}
 
 // ---------- 3D preview (no camera) ----------
 let controls=null;
@@ -256,30 +401,40 @@ async function start3D(){
   scene.background=new THREE.Color(0xcfe3f0);
   const grass=new THREE.Mesh(new THREE.CircleGeometry(60,64).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xc9b77a,roughness:1}));grass.receiveShadow=true;world.add(grass);
   camera.position.set(2.6,1.4,3.2);controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.5,0);controls.maxPolarAngle=1.5;
-  await ready;cheetah.pos.set(0,0,0);cheetah.yaw=0.6;place(cheetah);world.add(cheetah.obj);placed=true;
+  await ready;cheetah.pos.set(0,0,0);C.home=cheetah.pos.clone();cheetah.yaw=0.6;place(cheetah);world.add(cheetah.obj);placed=true;
+  const rc=new THREE.Raycaster();let down=null;
+  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+  renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
+    rc.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);const h=rc.intersectObject(grass)[0];onFloorTap(h?toWorld(h.point).setY(0):null)});
+  startVoice();
   msg('👀 Gírala con el dedo. Grita "¡hey!" para llamarla.')}
 
 // ---------- loop ----------
 const clock=new THREE.Clock();
 renderer.setAnimationLoop((t,frame)=>{
-  const dt=Math.min(.05,clock.getDelta());
+  if(eight)return;const dt=Math.min(.05,clock.getDelta());
   if(frame&&hitSource&&!placed){const hits=frame.getHitTestResults(hitSource);
     if(hits.length){const pose=hits[0].getPose(renderer.xr.getReferenceSpace());reticle.visible=true;reticle.matrix.fromArray(pose.transform.matrix);
-      reticlePos.setFromMatrixPosition(reticle.matrix);reticleOK=true}else{reticle.visible=false;reticleOK=false}}
+      reticlePos.setFromMatrixPosition(reticle.matrix);reticleOK=true;sawFloor()}else{reticle.visible=false;reticleOK=false}}
   else if(frame&&hitSource&&placed){const hits=frame.getHitTestResults(hitSource);
     if(hits.length){const pose=hits[0].getPose(renderer.xr.getReferenceSpace());const m=new THREE.Matrix4().fromArray(pose.transform.matrix);
       reticlePos.setFromMatrixPosition(m);world.worldToLocal(reticlePos);reticlePos.y=0;reticleOK=reticlePos.distanceTo(camFloorPos())<30}else reticleOK=false}
+  if(frame&&tapSource){for(const r of frame.getHitTestResultsForTransientInput(tapSource)){if(r.results.length){const pose=r.results[0].getPose(renderer.xr.getReferenceSpace());
+      const v=new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix));lastTap={t:performance.now(),p:placed?toWorld(v).setY(0):v}}}}
   micTick(dt);update(dt);if(controls){if(cheetah&&placed&&C.state==='chase'){controls.target.lerp(tmpV.copy(cheetah.pos).setY(.5),.1)}controls.update()}
   renderer.render(scene,camera)});
 
 // ---------- buttons ----------
 $('bMic').onclick=startMic;
+setLang(lang);$('bLang').onclick=()=>setLang(lang.startsWith('en')?'es-US':'en-US');
+$('help').innerHTML='<b>Dile a la guepardo</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🪑 <b>siéntate</b> / sit<br>😌 <b>échate</b> / down · 🦘 <b>salta</b> / jump · 💨 <b>corre</b> / run<br>🦌 <b>persíguela</b> / chase · 🔊 <b>habla</b> / speak · 🍖 <b>a comer</b> / eat<br>🌿 <b>libre</b> / free (anda sola)<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha.</small>';
+$('bHelp').onclick=()=>$('help').classList.toggle('hide');$('help').onclick=()=>$('help').classList.add('hide');
 $('bAR').onclick=startAR;
 $('b3D').onclick=start3D;
-$('bFood').onclick=dropFood;$('bGaz').onclick=dropGazelle;$('bCall').onclick=callCheetah;
-$('exit').onclick=()=>renderer.xr.getSession()?.end();
-window.__dbg={view(x,y,z,tx,ty,tz){camera.position.set(x,y,z);if(controls){controls.target.set(tx,ty,tz);controls.update()}},C,G,get cheetah(){return cheetah},get gazelle(){return gazelle},callCheetah,dropFood,dropGazelle,camera,world};
+$('bFood').onclick=()=>dropFood();$('bGaz').onclick=()=>dropGazelle();$('bCall').onclick=()=>command('come');
+$('exit').onclick=()=>{if(eight){XR8.stop();location.reload()}else renderer.xr.getSession()?.end()};
+window.__dbg={start8W,command,onFloorTap,findCmd,view(x,y,z,tx,ty,tz){camera.position.set(x,y,z);if(controls){controls.target.set(tx,ty,tz);controls.update()}},C,G,get cheetah(){return cheetah},get gazelle(){return gazelle},callCheetah,dropFood,dropGazelle,camera,world};
 (async()=>{if(inApp)$('sNote').textContent='⚠️ Copia el enlace y ábrelo en Chrome para usar la cámara.';
-  else if(!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)))$('sNote').textContent='La cámara 3D funciona en Android con Chrome. Aquí puedes "Ver sin cámara".'})();
+})();
 </script>
 </body></html>
