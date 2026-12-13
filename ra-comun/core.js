@@ -1,0 +1,379 @@
+// Núcleo compartido de las páginas de animales en realidad aumentada (libro de animales).
+// Android: WebXR. iPhone: motor 8th Wall (ra-comun/xr). Si falla en iPhone: visor de Apple (USDZ).
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
+export {THREE, SkelUtils};
+
+const $ = id => document.getElementById(id);
+export const angTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+export const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a };
+export const rnd = (a, b) => a + Math.random() * (b - a);
+const inApp = /; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// órdenes comunes (español + inglés); cada animal agrega las suyas
+const COMMON = [
+  ['come', ['ven', 'vente', 'aqui', 'aquí', 'oye', 'hey', 'ey', 'venga', 'ven aca', 'ven acá', 'come', 'here', 'come here']],
+  ['stay', ['quieto', 'quieta', 'quedate', 'quédate', 'alto', 'espera', 'para', 'stay', 'stop', 'wait', 'freeze']],
+  ['sit', ['sientate', 'siéntate', 'sentado', 'sentada', 'sienta', 'sit', 'sit down']],
+  ['lie', ['echate', 'échate', 'acuestate', 'acuéstate', 'descansa', 'duerme', 'down', 'lie down', 'lay down', 'rest', 'sleep']],
+  ['jump', ['salta', 'brinca', 'salto', 'jump', 'hop']],
+  ['run', ['corre', 'correr', 'rapido', 'rápido', 'run', 'go fast', 'fast']],
+  ['speak', ['habla', 'canta', 'saluda', 'grita', 'speak', 'talk', 'say hi', 'hello', 'hola', 'sing']],
+  ['eat', ['come', 'comete', 'a comer', 'comida', 'eat', 'food', 'hungry']],
+  ['free', ['libre', 'juega', 'vete', 'anda', 'pasea', 'free', 'play', 'go', 'walk']],
+];
+const norm = t => ' ' + t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zñ ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+
+export class RA {
+  constructor(cfg) {
+    this.cfg = cfg; this.k = 1; this.placed = false; this.creatures = []; this.pending = null; this.tickers = [];
+    this.buildDOM(); this.buildScene();
+    this.loader = new GLTFLoader();
+    this.SND = {};
+    for (const [k, u] of Object.entries(cfg.sounds || {})) { const a = new Audio(u); a.preload = 'auto'; this.SND[k] = a }
+    this.cmds = [...(cfg.commands || []), ...COMMON];
+    this.lang = (navigator.language || 'es').startsWith('en') ? 'en-US' : 'es-US';
+    this.wireButtons();
+    window.__ra = this;
+  }
+  // ---------- DOM ----------
+  buildDOM() {
+    const c = this.cfg;
+    document.body.insertAdjacentHTML('beforeend', `
+<div id="start"><h1>${c.emoji} ${c.title}</h1><p>${c.intro}</p>
+  <button class="b big" id="bMic">🎤 1. Permitir micrófono</button>
+  <button class="b big green" id="bAR">📷 2. Abrir la cámara</button>
+  <button class="b" id="b3D">👀 Ver sin cámara</button>
+  <div id="ql" class="hide"><a rel="ar" href="${c.usdz || '#'}" id="qlA"><img src="${c.qlimg || ''}" alt="Ver con el visor de Apple"></a>
+    <div id="qlT">🍎 Toca la foto para verlo con el visor de Apple<br><small>(se ve en tu cuarto, pero sin órdenes)</small></div></div>
+  <p id="sNote" style="font-size:14px"></p>
+  <p style="font-size:11px;opacity:.7;margin-top:6px">En iPhone usa el XR Engine de Niantic Spatial, Inc. (<a href="../ra-comun/xr/LICENSE">licencia</a>).</p>
+</div>
+<div id="ui" class="hide">
+  <div id="msg">Cargando…</div><div id="mic">🎤</div>
+  <button class="b hide" id="exit">✖ Salir</button>
+  <button class="b hide" id="bSize">📏 Tamaño</button>
+  <div id="guide" class="hide"><div id="gIcon">📱</div><div id="gText"></div></div>
+  <div id="help" class="hide"></div>
+  <button class="b" id="bLang">🇪🇸</button><button class="b" id="bHelp">🗣️ Órdenes</button>
+  <div id="bar">${(c.buttons || []).map(b => `<button class="b" id="btn_${b.id}">${b.label}</button>`).join('')}</div>
+</div>`);
+    $('help').innerHTML = c.help;
+  }
+  msg(t) { $('msg').textContent = t || '' }
+  guide(icon, text, tap) { if (!icon) { $('guide').classList.add('hide'); return } $('guide').classList.remove('hide'); $('gIcon').textContent = icon; $('gIcon').classList.toggle('tap', !!tap); $('gText').textContent = text }
+  btn(id) { return $('btn_' + id) }
+  // ---------- scene ----------
+  buildScene() {
+    const r = this.renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+    r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight);
+    r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.xr.enabled = true; document.body.appendChild(r.domElement);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.02, 300);
+    this.scene.add(new THREE.HemisphereLight(0xfff6e8, 0x8a7a60, 1.6));
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 2); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left: -6, right: 6, top: 6, bottom: -6, near: .5, far: 30});
+    this.scene.add(sun, sun.target);
+    this.world = new THREE.Group(); this.scene.add(this.world);
+    this.shadowGround = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.ShadowMaterial({opacity: .35}));
+    this.shadowGround.rotation.x = -Math.PI / 2; this.shadowGround.receiveShadow = true; this.world.add(this.shadowGround);
+    addEventListener('resize', () => { if (this.eight) return; this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight) });
+    this.reticle = new THREE.Mesh(new THREE.RingGeometry(.12, .16, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: .9}));
+    this.reticle.matrixAutoUpdate = false; this.reticle.visible = false; this.scene.add(this.reticle);
+    this.clock = new THREE.Clock();
+    r.setAnimationLoop((t, frame) => this.loop(frame));
+  }
+  // ---------- sounds ----------
+  unlockAudio() { for (const a of Object.values(this.SND)) { a.muted = true; a.play().then(() => { a.pause(); a.muted = false; a.currentTime = 0 }).catch(() => { a.muted = false }) } }
+  play(k, v = 1, rate = 1) { const a = this.SND[k]; if (!a) return; a.volume = Math.min(1, v); a.playbackRate = rate; a.currentTime = 0; a.play().catch(() => {}) }
+  stop(k) { const a = this.SND[k]; if (a) a.pause() }
+  // ---------- models ----------
+  async load(url) { return this.loader.loadAsync(url) }
+  creature(gltf, opts = {}) { const c = new Creature(this, gltf, opts); this.creatures.push(c); return c }
+  clone(gltf) { return {scene: SkelUtils.clone(gltf.scene), animations: gltf.animations} }
+  prop(gltf, shadow = true) { const o = gltf.scene.clone(true); o.traverse(c => { if (c.isMesh) { c.castShadow = shadow; c.receiveShadow = true } }); return o }
+  // ---------- helpers in world (floor) coordinates ----------
+  camFloorPos() { const p = new THREE.Vector3(); this.camera.getWorldPosition(p); this.world.worldToLocal(p); p.y = 0; return p }
+  camPos() { const p = new THREE.Vector3(); this.camera.getWorldPosition(p); return this.world.worldToLocal(p) }
+  toWorld(v) { return this.world.worldToLocal(v.clone()) }
+  boneWorld(c, name, out = new THREE.Vector3()) { const b = c.bone(name); b.getWorldPosition(out); return this.world.worldToLocal(out) }
+  // ---------- tap to choose a spot ----------
+  ask(id, text) {
+    this.pending = id; for (const b of this.cfg.buttons || []) this.btn(b.id)?.classList.toggle('wait', b.id === id);
+    this.guide('👆', text, true)
+  }
+  cancelAsk() { this.pending = null; this.guide(null); for (const b of this.cfg.buttons || []) this.btn(b.id)?.classList.remove('wait') }
+  onFloorTap(p) {   // p: point in WORLD-LOCAL coordinates (y=0 floor) or null
+    if (!this.placed) { if (p) this.placeAll(p); else this.guide('📱', 'No encontré el piso ahí. Mueve el teléfono despacio y toca otra vez el piso.'); return }
+    if (!this.pending || !p) return;
+    const k = this.pending; this.cancelAsk(); this.cfg.onTap && this.cfg.onTap(k, p)
+  }
+  placeAll(p) {
+    this.home = p.clone(); this.placed = true; this.reticle.visible = false; this.guide(null);
+    const yaw = angTo(p, this.camFloorPos());
+    this.cfg.onPlace(p, yaw);
+    $('bSize').classList.toggle('hide', !this.cfg.sizes);
+    this.startVoice();
+  }
+  // ---------- size ----------
+  setScale(k) {
+    const anchor = this.creatures[0]; const before = new THREE.Vector3();
+    if (anchor) anchor.obj.getWorldPosition(before);
+    this.k = k; this.world.scale.setScalar(k); this.world.updateMatrixWorld(true);
+    if (anchor) { const after = new THREE.Vector3(); anchor.obj.getWorldPosition(after); this.world.position.add(before.sub(after)) }
+  }
+  // ---------- voice ----------
+  findCmd(text) {
+    const t = norm(text); let best = null, bi = 1e9, bl = 0;
+    for (const [c, ws] of this.cmds) for (const w of ws) { const ww = norm(w).trim(); const i = t.indexOf(' ' + ww + ' '); if (i >= 0 && (i < bi || (i === bi && ww.length > bl))) { bi = i; bl = ww.length; best = c } }
+    return best
+  }
+  setLang(l) { this.lang = l; $('bLang').textContent = l.startsWith('en') ? '🇺🇸' : '🇪🇸'; if (this.rec) { try { this.rec.stop() } catch (e) {} } }
+  startVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || this.recOn) { if (!SR) this.voiceFallback = true; return }
+    this.recOn = true; let lastFire = 0;
+    const mk = () => {
+      const rec = this.rec = new SR(); rec.lang = this.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+      rec.onresult = e => {
+        for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i];
+          for (let j = 0; j < r.length; j++) { const c = this.findCmd(r[j].transcript); if (c) { const now = performance.now(); if (now - lastFire > 1500) { lastFire = now;
+            $('mic').classList.add('hot'); setTimeout(() => $('mic').classList.remove('hot'), 500); this.command(c) } return } } }
+      };
+      rec.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) { this.recOn = false; this.voiceFallback = true; if (!this.analyser) this.startMic() } };
+      rec.onend = () => { if (this.recOn) setTimeout(() => { try { mk() } catch (e) {} }, 250) };
+      try { rec.start() } catch (e) {}
+    };
+    mk();
+  }
+  command(c) { if (!this.placed) return; this.cfg.command(c) }
+  async startMic() {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: false, autoGainControl: false}});
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR && !this.voiceFallback && !isIOS) { st.getTracks().forEach(t => t.stop()); this.unlockAudio(); $('bMic').textContent = '🎤 Micrófono listo ✓'; $('bMic').classList.add('ok'); return true }
+      const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
+      const src = ac.createMediaStreamSource(st); this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; src.connect(this.analyser); this.micBuf = new Float32Array(1024);
+      this.micBase = 0.01; this.micHot = 0; this.micCool = 0;
+      this.unlockAudio(); $('bMic').textContent = '🎤 Micrófono listo ✓'; $('bMic').classList.add('ok'); return true
+    } catch (e) { $('bMic').textContent = '🎤 Sin micrófono (usa los botones)'; return false }
+  }
+  micTick(dt) {   // sin reconocimiento de voz: un grito fuerte = "¡ven!"
+    if (!this.analyser) return; this.analyser.getFloatTimeDomainData(this.micBuf); let s = 0; for (const v of this.micBuf) s += v * v;
+    const rms = Math.sqrt(s / this.micBuf.length); const ours = Object.values(this.SND).some(a => !a.paused);
+    const thr = Math.max(ours ? 0.14 : 0.06, this.micBase * 4); if (rms < thr) this.micBase = this.micBase * 0.98 + rms * 0.02;
+    $('mic').style.transform = `scale(${1 + Math.min(.6, rms * 6)})`;
+    this.micCool -= dt; if (rms > thr) this.micHot += dt; else this.micHot = Math.max(0, this.micHot - dt * 2);
+    $('mic').classList.toggle('hot', this.micHot > 0);
+    if (this.micHot > 0.09 && this.micCool <= 0 && (this.voiceFallback || !(window.SpeechRecognition || window.webkitSpeechRecognition))) { this.micHot = 0; this.micCool = 3; this.command('come') }
+  }
+  // ---------- AR: Android WebXR ----------
+  async startAR() {
+    if (inApp) { $('sNote').textContent = '⚠️ Copia el enlace y ábrelo en Chrome (o Safari) para usar la cámara.'; return }
+    const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+    if (!ok) return this.start8W();
+    const session = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test', 'local-floor'], optionalFeatures: ['dom-overlay'], domOverlay: {root: $('ui')}})
+      .catch(e => { $('sNote').textContent = '❌ No se pudo abrir la cámara: ' + e.message; return null });
+    if (!session) return;
+    const r = this.renderer; r.xr.setReferenceSpaceType('local-floor'); await r.xr.setSession(session);
+    $('start').classList.add('hide'); $('ui').classList.remove('hide'); $('exit').classList.remove('hide');
+    this.scene.background = null;
+    const viewer = await session.requestReferenceSpace('viewer'); this.hitSource = await session.requestHitTestSource({space: viewer});
+    this.tapSource = await session.requestHitTestSourceForTransientInput({profile: 'generic-touchscreen'}).catch(() => null);
+    this.msg(''); this.guide('📱', 'Mueve el teléfono despacio de lado a lado, mirando el piso');
+    session.addEventListener('select', () => this.onFloorTap(this.lastTap && performance.now() - this.lastTap.t < 600 ? this.lastTap.p.clone() : (!this.placed && this.reticleOK ? this.firstPoint(this.reticlePos) : null)));
+    session.addEventListener('end', () => location.reload());
+    await this.cfg.ready;
+  }
+  firstPoint(v) { this.world.position.y = v.y; this.world.updateMatrixWorld(true); return this.toWorld(v).setY(0) }
+  sawFloor() { if (this.floorSeen) return; this.floorSeen = true; if (!this.placed) this.guide('👆', this.cfg.placeText || '¡Listo! Toca el piso donde quieres que aparezca', true) }
+  // ---------- AR: iPhone (8th Wall engine) ----------
+  loadScript(src, attrs = {}) { return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.async = true; sc.crossOrigin = 'anonymous';
+    for (const k in attrs) sc.setAttribute(k, attrs[k]); sc.onload = res; sc.onerror = () => rej(new Error('no carga ' + src)); document.head.appendChild(sc) }) }
+  async start8W() {
+    try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission();
+      if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission() } catch (e) {}
+    if (!this.analyser) this.startMic();
+    $('sNote').textContent = '⏳ Cargando la cámara… (la primera vez tarda un poco)'; $('bAR').disabled = true;
+    try {
+      window.THREE = THREE;
+      if (!window.XR8) { await this.loadScript('../ra-comun/xr/xr.js', {'data-preload-chunks': 'slam'}); if (!window.XR8) await new Promise(r => addEventListener('xrloaded', r, {once: true})) }
+      await XR8.loadChunk('slam').catch(() => {});
+      await this.cfg.ready;
+    } catch (e) { return this.qlFallback('no cargó') }
+    let started = false; const tmo = setTimeout(() => { if (!started) this.qlFallback('tardó mucho') }, 25000);
+    const cv = document.createElement('canvas'); cv.id = 'xrcanvas'; Object.assign(cv.style, {position: 'fixed', inset: '0', width: '100vw', height: '100vh'});
+    document.body.insertBefore(cv, $('ui'));
+    let last = 0; const self = this;
+    XR8.XrController.configure({scale: 'absolute'});
+    XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), {
+      name: 'animal',
+      onStart: () => { started = true; clearTimeout(tmo); const xs = XR8.Threejs.xrScene();
+        for (const o of [...self.scene.children]) xs.scene.add(o);
+        self.camera = xs.camera; self.camera.near = .02; self.camera.far = 300; self.camera.updateProjectionMatrix();
+        xs.renderer.shadowMap.enabled = true; xs.renderer.shadowMap.type = THREE.PCFSoftShadowMap; xs.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        self.camera.position.set(0, 1.4, 0); XR8.XrController.updateCameraProjectionMatrix({origin: self.camera.position, facing: self.camera.quaternion});
+        self.eight = true; self.renderer.setAnimationLoop(null); self.renderer.domElement.style.display = 'none';
+        $('start').classList.add('hide'); $('ui').classList.remove('hide'); self.msg('');
+        const tap8 = (x, y) => { const hits = XR8.XrController.hitTest(x / innerWidth, y / innerHeight, ['DETECTED_SURFACE', 'ESTIMATED_SURFACE', 'FEATURE_POINT']) || [];
+          const h = hits.find(q => q.type !== 'FEATURE_POINT') || hits[0]; if (!h) return self.onFloorTap(null);
+          const v = new THREE.Vector3(h.position.x, h.position.y, h.position.z); self.onFloorTap(self.placed ? self.toWorld(v).setY(0) : self.firstPoint(v)) };
+        cv.addEventListener('touchend', e => { const t = e.changedTouches[0]; if (t) tap8(t.clientX, t.clientY) }, {passive: true});
+        self.guide('📱', 'Mueve el teléfono despacio de lado a lado, mirando el piso'); setTimeout(() => self.sawFloor(), 3500) },
+      onUpdate: () => { const now = performance.now(); const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
+        const hits = XR8.XrController.hitTest(.5, .62, ['DETECTED_SURFACE', 'ESTIMATED_SURFACE', 'FEATURE_POINT']) || [];
+        const h = hits.find(x => x.type !== 'FEATURE_POINT') || hits[0];
+        if (h && !self.placed) { const q = h.position; if (h.type !== 'FEATURE_POINT') self.sawFloor(); self.reticle.matrix.makeTranslation(q.x, q.y, q.z); self.reticle.visible = true }
+        else if (!self.placed) self.reticle.visible = false;
+        self.micTick(dt); self.update(dt) },
+      onCameraStatusChange: ({status}) => { if (status === 'failed') { clearTimeout(tmo); self.qlFallback('cámara') } },
+      onException: () => { if (!started) { clearTimeout(tmo); self.qlFallback('error') } },
+    }]);
+    try { XR8.run({canvas: cv, allowedDevices: XR8.XrConfig.device().ANY}) } catch (e) { clearTimeout(tmo); this.qlFallback('error') }
+  }
+  qlFallback(why) {
+    try { window.XR8 && XR8.stop() } catch (e) {} const cv = $('xrcanvas'); if (cv) cv.remove();
+    $('ui').classList.add('hide'); $('start').classList.remove('hide'); $('bAR').disabled = false;
+    if (isIOS && this.cfg.usdz) { $('ql').classList.remove('hide'); $('ql').classList.add('big'); $('bAR').classList.add('hide'); $('bMic').classList.add('hide');
+      $('qlT').innerHTML = '👆 ¡Toca para ver ' + this.cfg.theName + '!'; $('sNote').textContent = 'Abriendo el visor de Apple…';
+      setTimeout(() => { try { $('qlA').click() } catch (e) {} }, 300) }
+    else $('sNote').textContent = '❌ No se pudo abrir la cámara 3D' + (why ? ' (' + why + ')' : '') + '. Prueba "Ver sin cámara".';
+  }
+  // ---------- 3D preview without camera ----------
+  async start3D() {
+    $('start').classList.add('hide'); $('ui').classList.remove('hide');
+    this.scene.background = new THREE.Color(0xcfe3f0);
+    const g = new THREE.Mesh(new THREE.CircleGeometry(80, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: this.cfg.groundColor || 0xc9b77a, roughness: 1}));
+    g.receiveShadow = true; this.world.add(g); this.ground = g;
+    const d = this.cfg.viewDist || 4;
+    this.camera.position.set(d * .7, d * .45, d * .9); this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.target.set(0, (this.cfg.viewH || 1) * .5, 0); this.controls.maxPolarAngle = 1.52;
+    await this.cfg.ready; this.placeAll(new THREE.Vector3(0, 0, 0));
+    const rc = new THREE.Raycaster(); let down = null;
+    this.renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY] });
+    this.renderer.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+      rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), this.camera); const h = rc.intersectObject(g)[0];
+      this.onFloorTap(h ? this.toWorld(h.point).setY(0) : null) });
+    this.msg('👀 Gíralo con el dedo. Toca el piso para elegir dónde poner las cosas.');
+  }
+  // ---------- main loop ----------
+  loop(frame) {
+    if (this.eight) return; const dt = Math.min(.05, this.clock.getDelta()); const r = this.renderer;
+    if (frame && this.hitSource) { const hits = frame.getHitTestResults(this.hitSource);
+      if (hits.length && !this.placed) { const pose = hits[0].getPose(r.xr.getReferenceSpace()); this.reticle.visible = true; this.reticle.matrix.fromArray(pose.transform.matrix);
+        this.reticlePos = new THREE.Vector3().setFromMatrixPosition(this.reticle.matrix); this.reticleOK = true; this.sawFloor() }
+      else if (!this.placed) { this.reticle.visible = false; this.reticleOK = false } }
+    if (frame && this.tapSource) { for (const res of frame.getHitTestResultsForTransientInput(this.tapSource)) { if (res.results.length) { const pose = res.results[0].getPose(r.xr.getReferenceSpace());
+      const v = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix)); this.lastTap = {t: performance.now(), p: this.placed ? this.toWorld(v).setY(0) : this.firstPoint(v)} } } }
+    this.micTick(dt); this.update(dt);
+    if (this.controls) { const f = this.creatures[0]; if (f && this.placed && this.follow) this.controls.target.lerp(f.obj.getWorldPosition(new THREE.Vector3()).setY((this.cfg.viewH || 1) * .5 * this.k), .05); this.controls.update() }
+    r.render(this.scene, this.camera);
+  }
+  update(dt) {
+    if (!this.placed) return;
+    this.cfg.update && this.cfg.update(dt);
+    for (const c of this.creatures) c.update(dt);
+    for (const f of this.tickers) f(dt);
+    const a = this.creatures[0]; if (a) { a.obj.getWorldPosition(this.sun.target.position); this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(3, 6, 2).multiplyScalar(Math.max(1, this.k * (this.cfg.shadowSpan || 1)))) }
+  }
+  wireButtons() {
+    $('bMic').onclick = () => this.startMic();
+    this.setLang(this.lang); $('bLang').onclick = () => this.setLang(this.lang.startsWith('en') ? 'es-US' : 'en-US');
+    $('bHelp').onclick = () => $('help').classList.toggle('hide'); $('help').onclick = () => $('help').classList.add('hide');
+    $('bAR').onclick = () => this.startAR(); $('b3D').onclick = () => this.start3D();
+    $('exit').onclick = () => { if (this.eight) { XR8.stop(); location.reload() } else this.renderer.xr.getSession()?.end() };
+    const sz = this.cfg.sizes;
+    if (sz) { let i = 0; const names = Object.keys(sz); const lab = () => { $('bSize').textContent = '📏 ' + names[(i + 1) % names.length] };
+      lab(); $('bSize').onclick = () => { i = (i + 1) % names.length; this.setScale(sz[names[i]]); lab(); this.msg(names[i] === 'Tamaño real' ? (this.cfg.realText || '¡Así de grande es en la vida real!') : '🏠 Más pequeño para que quepa en la casa.') } }
+    for (const b of this.cfg.buttons || []) this.btn(b.id).onclick = () => { if (!this.placed) return; if (this.pending === b.id) { this.cancelAsk(); return } this.cfg.onButton(b.id) };
+    if (inApp) $('sNote').textContent = '⚠️ Copia el enlace y ábrelo en Chrome (o Safari) para usar la cámara.';
+  }
+}
+
+// ---------- an animal with clips, steering and simple behaviours ----------
+export class Creature {
+  constructor(ra, gltf, o) {
+    this.ra = ra; this.o = Object.assign({idle: 'Quieta', walk: 'Paso', walkSpeed: 0.5, run: null, runSpeed: 2, turn: 2.5, accel: 1.5, wander: 1.5}, o);
+    const obj = this.obj = gltf.scene; obj.traverse(c => { if (c.isMesh) { c.castShadow = true; c.frustumCulled = false } });
+    this.mixer = new THREE.AnimationMixer(obj); this.acts = {};
+    for (const cl of gltf.animations) { const a = this.mixer.clipAction(cl); if ((this.o.once || []).includes(cl.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } this.acts[cl.name] = a }
+    this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0; this.cur = null; this.st = {name: 'idle', t: 0}; this.free = true; this.bones = {};
+    this.yOff = 0;
+  }
+  bone(n) { return this.bones[n] || (this.bones[n] = this.obj.getObjectByName(n)) }
+  to(name, fade = .35, ts = 1) { const a = this.acts[name]; if (!a) return; a.timeScale = ts; if (this.cur === a) return; a.reset().play(); if (this.cur) this.cur.crossFadeTo(a, fade, false); else a.fadeIn(fade); this.cur = a; this.curName = name }
+  set(name, data = {}) { this.st = Object.assign({name, t: 0}, data) }
+  get state() { return this.st.name }
+  // walk somewhere, then call then()
+  goto(target, then, opt = {}) { this.set('goto', {target: target.clone(), then, dist: opt.dist ?? 0.3, run: !!opt.run, face: opt.face}) }
+  // play a clip for dur seconds with timed events, then call then()
+  act(clip, dur, then, events = [], fade = .4) { this.speed = 0; this.to(clip, fade); this.set('act', {clip, dur, then, events: events.map(e => ({t: e[0], fn: e[1], done: false}))}) }
+  hold(clip) { this.set('hold', {clip}) }
+  turnTo(target, then) { this.set('turn', {target: target.clone(), then}) }
+  // walk to a spot from where a body point `reach` metres ahead touches target, face it, then()
+  approach(target, reach, then, opt = {}) {
+    const d = target.clone().sub(this.pos); d.y = 0; const L = d.length();
+    const dir = L > .05 ? d.divideScalar(L) : this.fwd();
+    const stand = target.clone().addScaledVector(dir, -reach); stand.y = 0;
+    if (this.pos.distanceTo(stand) < .25) this.turnTo(target, then); else this.goto(stand, () => this.turnTo(target, then), {dist: .2, run: opt.run})
+  }
+  idle() { this.set('idle') }
+  face(target, dt, k = 3) { this.yaw += wrap(angTo(this.pos, target) - this.yaw) * Math.min(1, dt * k) }
+  moveToward(target, maxSpeed, dt) {
+    const want = angTo(this.pos, target); const dy = wrap(want - this.yaw); const o = this.o;
+    const dist = this.pos.distanceTo(target); const tr = o.turn * (dist < 1.2 ? 1 + 2 * (1.2 - dist) : 1);
+    this.yaw += Math.max(-tr * dt, Math.min(tr * dt, dy));
+    let desired = Math.abs(dy) > 1.2 ? Math.min(maxSpeed, o.walkSpeed * .45) : Math.abs(dy) > .5 ? Math.min(maxSpeed, o.walkSpeed * .8) : maxSpeed;
+    desired = Math.min(desired, dist * 1.2 + .06);
+    this.speed += Math.max(-o.accel * dt * 2, Math.min(o.accel * dt, desired - this.speed));
+    this.pos.x += Math.sin(this.yaw) * this.speed * dt; this.pos.z += Math.cos(this.yaw) * this.speed * dt; return dist
+  }
+  gait() { const s = this.speed, o = this.o; if (s < .03) return;
+    if (o.run && s > (o.walkSpeed + o.runSpeed) / 2) this.to(o.run, .25, Math.min(1.6, Math.max(.7, s / o.runSpeed)));
+    else this.to(o.walk, .3, Math.min(1.7, Math.max(.45, s / o.walkSpeed))) }
+  brake(clip, dt) { this.speed = Math.max(0, this.speed - 3 * dt * Math.max(1, this.o.walkSpeed)); if (this.speed < .03) { this.speed = 0; this.to(clip || this.o.idle, .45) } else this.gait() }
+  update(dt) {
+    const st = this.st; st.t += dt; const o = this.o;
+    switch (st.name) {
+      case 'idle': this.brake(o.idle, dt);
+        if (this.free && st.t > (st.wait ??= rnd(6, 11)) && this.speed === 0 && !this.ra.busy) {
+          const r = Math.random(); const h = this.home || this.ra.home;
+          if (r < .6 && h) { const a = rnd(0, 6.28), d = rnd(.5, 1) * o.wander; const tgt = h.clone().add(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d)); this.goto(tgt, () => this.idle()) }
+          else if (o.onIdle) o.onIdle(this); else st.t = 0 }
+        break;
+      case 'hold': this.brake(st.clip, dt); break;
+      case 'turn': { this.speed = 0; const dy = wrap(angTo(this.pos, st.target) - this.yaw); const s = Math.sign(dy) * Math.min(Math.abs(dy), o.turn * .7 * dt); this.yaw += s;
+        if (Math.abs(dy) > .08) this.to(o.walk, .3, .6); else { this.to(o.idle, .3); const f = st.then; this.set('idle'); f && f() } break }
+      case 'goto': { const run = st.run ? (o.run ? o.runSpeed : o.walkSpeed * 1.6) : o.walkSpeed;
+        const d = this.moveToward(st.target, run, dt); this.gait();
+        if (d < st.dist) { this.speed = 0; this.to(o.idle, .4); if (st.face) this.yaw = st.face; const f = st.then; this.set('idle'); f && f() }
+        else if (st.t > 25) this.set('idle');
+        break }
+      case 'act': for (const e of st.events) if (!e.done && st.t >= e.t) { e.done = true; e.fn() }
+        if (st.t >= st.dur) { const f = st.then; this.set('idle'); f ? f() : null }
+        break;
+      case 'follow': { const tgt = st.get(); if (!tgt) { this.idle(); break } const d = this.pos.distanceTo(tgt);
+        if (d > (st.near || .8)) { this.moveToward(tgt, d > 1.2 ? (o.run ? o.runSpeed * 1.25 : o.walkSpeed * 1.5) : o.walkSpeed, dt); this.gait() } else this.brake(o.idle, dt); break }
+    }
+    if (this.custom) this.custom(dt);
+    this.obj.position.set(this.pos.x, this.pos.y + this.yOff, this.pos.z); this.obj.rotation.y = this.yaw;
+    this.mixer.update(dt);
+  }
+  // forward / right vectors and local→world point (world-local floor coords)
+  fwd() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)) }
+  local(x, y, z) { const f = this.fwd(); return new THREE.Vector3(this.pos.x + f.x * z + f.z * x, this.pos.y + y, this.pos.z + f.z * z - f.x * x) }
+}
+
+// stick an object to a bone every frame (keeps its own scale)
+export function attach(ra, obj, creature, boneName, off = new THREE.Vector3(), rot = new THREE.Euler()) {
+  const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), qo = new THREE.Quaternion().setFromEuler(rot), wq = new THREE.Quaternion();
+  const f = () => { if (!obj.parent) return; const b = creature.bone(boneName); b.updateWorldMatrix(true, false); b.matrixWorld.decompose(p, q, s);
+    const o2 = off.clone().applyQuaternion(q).multiplyScalar(ra.k); p.add(o2); ra.world.worldToLocal(p); obj.position.copy(p);
+    ra.world.getWorldQuaternion(wq); obj.quaternion.copy(wq.invert().multiply(q).multiply(qo)) };
+  f.obj = obj; ra.tickers.push(f); return f
+}
+export function detach(ra, f) { const i = ra.tickers.indexOf(f); if (i >= 0) ra.tickers.splice(i, 1) }
