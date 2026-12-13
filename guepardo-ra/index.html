@@ -32,6 +32,10 @@ canvas{display:block}
 #help b{color:#8a4b00}
 .b.wait{background:#ffd36b;box-shadow:0 0 0 4px #fff3,0 0 18px 6px #ffd36b}
 .hide{display:none!important}
+#ql{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.75);border-radius:16px;padding:8px 12px;max-width:420px}
+#ql img{width:88px;height:88px;border-radius:12px;object-fit:cover;display:block;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#qlT{font-size:15px;font-weight:700;text-align:left}
+#ql.big{position:fixed;inset:0;z-index:9;max-width:none;border-radius:0;flex-direction:column;justify-content:center;gap:18px;padding:20px;background:linear-gradient(#f6e7c8,#d9b77e)}#ql.big img{width:82vw;height:82vw;max-width:520px;max-height:520px;border-radius:24px}#ql.big #qlT{text-align:center;font-size:26px}
 </style></head><body>
 <div id="start">
   <h1>🐆 Guepardo de tamaño real</h1>
@@ -39,6 +43,8 @@ canvas{display:block}
   <button class="b big" id="bMic">🎤 1. Permitir micrófono</button>
   <button class="b big green" id="bAR">📷 2. Abrir la cámara</button>
   <button class="b" id="b3D">👀 Ver sin cámara</button>
+  <div id="ql" class="hide"><a rel="ar" href="guepardo.usdz" id="qlA"><img src="guepardo-ql.jpg" alt="Ver la guepardo con el visor de Apple"></a>
+    <div id="qlT">🍎 Toca la foto para verla con el visor de Apple<br><small>(se ve en tu cuarto, pero sin órdenes)</small></div></div>
   <p id="sNote" style="font-size:14px"></p>
   <p style="font-size:11px;opacity:.7;position:absolute;bottom:8px;left:8px;right:8px">En iPhone usa el XR Engine de Niantic Spatial, Inc. (<a href="xr/LICENSE">licencia</a>).</p>
 </div>
@@ -363,14 +369,15 @@ async function start8W(){
       if(!window.XR8)await new Promise(r=>addEventListener('xrloaded',r,{once:true}))}
     await XR8.loadChunk('slam').catch(()=>{});
     await ready;
-  }catch(e){$('sNote').textContent='❌ No se pudo cargar la cámara 3D: '+e.message;$('bAR').disabled=false;return}
+  }catch(e){return qlFallback('no cargó')}
+  let started=false;const tmo=setTimeout(()=>{if(!started)qlFallback('tardó mucho')},25000);
   const cv=document.createElement('canvas');cv.id='xrcanvas';Object.assign(cv.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh'});
   document.body.insertBefore(cv,$('ui'));
   let last=0;
   XR8.XrController.configure({scale:'absolute'});
   XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),{
     name:'guepardo',
-    onStart:()=>{const xs=XR8.Threejs.xrScene();
+    onStart:()=>{started=true;clearTimeout(tmo);const xs=XR8.Threejs.xrScene();
       for(const o of [...scene.children])xs.scene.add(o);
       camera=xs.camera;camera.near=.02;camera.far=200;camera.updateProjectionMatrix();
       xs.renderer.shadowMap.enabled=true;xs.renderer.shadowMap.type=THREE.PCFSoftShadowMap;xs.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -389,9 +396,10 @@ async function start8W(){
         else{reticlePos.set(q.x,q.y,q.z);world.worldToLocal(reticlePos);reticlePos.y=0;reticleOK=reticlePos.distanceTo(camFloorPos())<30}}
       else{reticleOK=false;if(!placed)reticle.visible=false}
       micTick(dt);update(dt)},
-    onCameraStatusChange:({status})=>{if(status==='failed')$('sNote').textContent='❌ No se pudo abrir la cámara. Revisa el permiso de cámara en Safari.'},
+    onCameraStatusChange:({status})=>{if(status==='failed'){clearTimeout(tmo);qlFallback('cámara')}},
+    onException:e=>{if(!started){clearTimeout(tmo);qlFallback('error')}},
   }]);
-  XR8.run({canvas:cv,allowedDevices:XR8.XrConfig.device().ANY});
+  try{XR8.run({canvas:cv,allowedDevices:XR8.XrConfig.device().ANY})}catch(e){clearTimeout(tmo);qlFallback('error')}
 }
 
 // ---------- 3D preview (no camera) ----------
@@ -434,6 +442,15 @@ $('b3D').onclick=start3D;
 $('bFood').onclick=()=>dropFood();$('bGaz').onclick=()=>dropGazelle();$('bCall').onclick=()=>command('come');
 $('exit').onclick=()=>{if(eight){XR8.stop();location.reload()}else renderer.xr.getSession()?.end()};
 window.__dbg={start8W,command,onFloorTap,findCmd,view(x,y,z,tx,ty,tz){camera.position.set(x,y,z);if(controls){controls.target.set(tx,ty,tz);controls.update()}},C,G,get cheetah(){return cheetah},get gazelle(){return gazelle},callCheetah,dropFood,dropGazelle,camera,world};
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function qlFallback(why){try{XR8&&XR8.stop()}catch(e){}const cv=$('xrcanvas');if(cv)cv.remove();
+  $('ui').classList.add('hide');$('start').classList.remove('hide');$('bAR').disabled=false;
+  if(isIOS){$('ql').classList.remove('hide');$('ql').classList.add('big');
+    $('bAR').classList.add('hide');$('bMic').classList.add('hide');
+    $('qlT').innerHTML='👆 ¡Toca para ver a la guepardo!';
+    $('sNote').textContent='Abriendo el visor de Apple…';
+    setTimeout(()=>{try{$('qlA').click()}catch(e){}},300)}
+  else $('sNote').textContent='❌ No se pudo abrir la cámara 3D'+(why?' ('+why+')':'')+'. Prueba "Ver sin cámara".'}
 (async()=>{if(inApp)$('sNote').textContent='⚠️ Copia el enlace y ábrelo en Chrome para usar la cámara.';
 })();
 </script>
