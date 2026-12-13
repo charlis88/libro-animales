@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guepardo de tamaño real</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(#f6e7c8,#d9b77e);color:#3b2a14}
+header{position:fixed;top:0;left:0;right:0;z-index:2;text-align:center;padding:10px 12px 0;pointer-events:none}
+h1{margin:0;font-size:22px}#st{font-size:14px;margin-top:4px;min-height:18px}
+model-viewer{width:100%;height:100%;--poster-color:transparent}
+.bar{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;padding:0 8px}
+.b{border:0;border-radius:999px;padding:11px 13px;font-size:15px;white-space:nowrap;font-weight:700;background:#fff;color:#3b2a14;box-shadow:0 3px 0 #b98b45,0 6px 14px rgba(0,0,0,.25)}
+.b:active{transform:translateY(2px);box-shadow:0 1px 0 #b98b45}
+.b.on{background:#ffd36b}
+#arb{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:#2f7d32;color:#fff;box-shadow:0 3px 0 #1d5220,0 6px 14px rgba(0,0,0,.3);font-size:18px}
+#fact{position:absolute;left:10px;right:10px;bottom:74px;text-align:center;font-size:15px;background:rgba(255,255,255,.85);border-radius:12px;padding:8px 10px;opacity:0;transition:opacity .4s;pointer-events:none}
+#fact.show{opacity:1}
+</style></head><body>
+<header><h1>🐆 Guepardo de tamaño real</h1><div id="st">Cargando…</div></header>
+<model-viewer id="mv" src="guepardo.glb" alt="Guepardo realista en 3D" ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor"
+  camera-controls camera-orbit="35deg 78deg 3.6m" shadow-intensity="1.2" exposure="1.1" environment-image="neutral" touch-action="pan-y"
+  animation-name="Quieta" autoplay animation-crossfade-duration="500" interaction-prompt="none">
+  <button slot="ar-button" id="arb" class="b">📷 Verlo en mi cuarto</button>
+  <div id="fact"></div>
+  <div class="bar">
+    <button class="b" id="bw">🐾 Caminar</button>
+    <button class="b" id="be">🍖 Dar comida</button>
+    <button class="b" id="bc">🔊 Llamar</button>
+  </div>
+</model-viewer>
+<script>
+const st=document.getElementById('st'),mv=document.getElementById('mv'),fact=document.getElementById('fact');
+const bw=document.getElementById('bw'),be=document.getElementById('be'),bc=document.getElementById('bc');
+const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
+const chirp=new Audio('chirp.mp3'),purr=new Audio('purr.mp3');purr.loop=true;
+const FACTS=['Mide casi 2 metros de la nariz a la punta de la cola.','Es el animal terrestre más rápido: ¡hasta 110 km/h!','Los guepardos no rugen: hacen un chillido como de pájaro.','Las líneas negras bajo sus ojos le quitan el reflejo del sol.','Su cola larga le sirve de timón para girar corriendo.'];
+let fi=0,ft;function say(t){fact.textContent=t;fact.classList.add('show');clearTimeout(ft);ft=setTimeout(()=>fact.classList.remove('show'),5000)}
+function set(name,btn){mv.animationName=name;[bw,be].forEach(b=>b.classList.toggle('on',b===btn))}
+mv.addEventListener('load',()=>{st.textContent=inApp?'⚠️ Ábrelo en Chrome (o Safari en iPhone) para usar la cámara.':mv.canActivateAR?'✅ Listo. Toca "Verlo en mi cuarto".':'Gíralo con el dedo. Para la cámara, ábrelo en un teléfono con Chrome o Safari.';mv.play()});
+bw.onclick=()=>{if(mv.animationName==='Caminar'){set('Quieta',null);mv.play();return}set('Caminar',bw);mv.play();say(FACTS[fi++%FACTS.length])};
+be.onclick=()=>{set('Comer',be);mv.play({repetitions:1});purr.currentTime=0;setTimeout(()=>purr.play().catch(()=>{}),2200);setTimeout(()=>purr.pause(),7000);say('¡Ñam! Los guepardos comen carne. ¡Escucha cómo ronronea!')};
+mv.addEventListener('finished',()=>{set('Quieta',null);mv.play()});
+bc.onclick=()=>{chirp.currentTime=0;chirp.play().catch(()=>{});say(FACTS[2])};
+mv.addEventListener('ar-status',e=>{const s=e.detail.status;if(s==='session-started')st.textContent='📷 Mueve el teléfono despacio apuntando al piso y toca la pantalla para ponerla.';if(s==='object-placed'||s==='session-started'){} if(s==='not-presenting')st.textContent='✅ Toca "Verlo en mi cuarto" para verla otra vez.';if(s==='failed')st.textContent='❌ No se pudo abrir la cámara.'});
+</script>
+</body></html>
