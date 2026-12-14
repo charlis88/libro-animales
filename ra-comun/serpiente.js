@@ -9,7 +9,7 @@ export function snakeBody(ra, c, o) {
   const radius = u => {   // u: 0 neck .. 1 tail tip
     const neck = .5 + .5 * Math.min(1, u / .12), tail = u > .62 ? Math.pow(Math.max(0, 1 - (u - .62) / .38), .85) : 1;
     return R * (.55 + .45 * Math.sin(Math.min(1, u / .45) * Math.PI / 2)) * neck * (.06 + .94 * tail) };
-  const B = {trail: [], phase: 0, coil: 0, coilTo: 0, coilPts: null, strike: 0, strikeOn: false, bulge: -1, breath: 0, spine: [], tan: []};
+  const B = {trail: [], phase: 0, coil: 0, coilTo: 0, lift: 0, liftTo: 0, coilPts: null, strike: 0, strikeOn: false, bulge: -1, breath: 0, spine: [], tan: []};
   for (let i = 0; i < N; i++) { B.spine.push(new THREE.Vector3()); B.tan.push(new THREE.Vector3()) }
   // ---- geometry ----
   const pos = new Float32Array(N * M * 3), uv = new Float32Array(N * M * 2), idx = [];
@@ -42,6 +42,7 @@ export function snakeBody(ra, c, o) {
       if (s < .9) p.y += (1 - s / .9) * R * 1.6; pts.push(p) }
     B.coilPts = pts;
   };
+  B.setLift = on => { B.liftTo = on ? 1 : 0 };   // raise the head and neck to look around
   B.setCoil = on => { if (on) B.makeCoil(); B.coilTo = on ? 1 : 0 };
   // ---- strike / swallow ----
   B.doStrike = () => { B.strike = 0; B.strikeOn = true };
@@ -61,6 +62,10 @@ export function snakeBody(ra, c, o) {
     for (let i = 0; i < N; i++) { const s = i / (N - 1) * L; sample(s, B.spine[i]); if (w > .001 && B.coilPts) B.spine[i].lerp(B.coilPts[i], w) }
     // smooth sharp corners (a fast turn of the head leaves a kink in the path); real bodies bend in soft curves
     for (let pass = 0; pass < 14; pass++) for (let i = 1; i < N - 1; i++) B.spine[i].lerp(tmp.copy(B.spine[i - 1]).add(B.spine[i + 1]).multiplyScalar(.5), .5);
+    // head up: the front of the body rises in a smooth curve (like a snake looking around), the head stays level
+    B.lift += (B.liftTo - B.lift) * Math.min(1, dt * 1.6);
+    if (B.lift > .001) { const e = B.lift * B.lift * (3 - 2 * B.lift), Lf = 1.25;
+      for (let i = 0; i < N; i++) { const s = i / (N - 1) * L; if (s > Lf) break; const k = 1 - s / Lf; B.spine[i].y += .5 * e * k * k * (3 - 2 * k) } }
     // strike: the front third shoots forward and up, then pulls back
     if (B.strikeOn) { B.strike += dt; const t = B.strike, e = t < .35 ? Math.sin(t / .35 * Math.PI / 2) : Math.max(0, 1 - (t - .35) / 1.1);
       const fd = B.spine[0].clone().sub(B.spine[6]).setY(0).normalize();
@@ -81,7 +86,9 @@ export function snakeBody(ra, c, o) {
         pos.set([tmp.x, tmp.y, tmp.z], (i * M + j) * 3) } }
     geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
     // head on the front end, looking along the body
-    const d = B.tan[0].clone(); const hpnt = B.spine[0].clone(); hpnt.y += radius(0) * .82;
+    const d = B.tan[0].clone(); if (B.lift > .001) { d.y *= 1 - .8 * B.lift; d.normalize()   // keep the head nearly level when raised
+      if (B.look) { const hp0 = B.spine[0].clone(); hp0.y += radius(0) * .82; const to = B.look().sub(hp0).normalize(); d.lerp(to, B.lift * .9).normalize() } }   // ...and turn it to look at you
+    const hpnt = B.spine[0].clone(); hpnt.y += radius(0) * .82;
     head.position.copy(hpnt); head.lookAt(hpnt.clone().add(d)); B.headPose.p.copy(hpnt); B.headPose.dir.copy(d);
   };
   ra.tickers.push(dt => B.update(dt));

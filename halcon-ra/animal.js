@@ -1,6 +1,6 @@
 // Halcón peregrino en realidad aumentada: posado, abre las alas, vuela en círculos por el cuarto o el patio,
 // y el señuelo: sube alto y hace su picada (el animal más rápido del mundo) hasta atraparlo.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797275176';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797277601';
 
 let hawk = null, hawkG = null, busy = false, fl = null, lure = null, nextTrip = 20;
 const say = t => ra.msg(t);

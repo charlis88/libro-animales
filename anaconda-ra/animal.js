@@ -1,6 +1,6 @@
 // Anaconda verde en realidad aumentada: se enrosca, saca la lengua para "oler", ataca y se traga un pez entero, repta.
 import {snakeBody} from '../ra-comun/serpiente.js';
-import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797275176';
+import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797277601';
 
 let snake = null, snakeG = null, headG = null, skin = null, B = null, fishG = null, busy = false, fish = null, tongue = null, coiled = false, flickT = 3;
 const say = t => ra.msg(t);
@@ -19,22 +19,23 @@ const ra = new RA({
   realText: '🐍 ¡Mide 5 metros! Es tan larga como un carro y pesa como dos personas grandes.',
   viewDist: 5.5, viewH: .6, shadowSpan: 1.2, groundColor: 0x7e8a5c, zoneR: 3,
   buttons: [
-    {id: 'enroscar', label: '🌀 Enroscarse'}, {id: 'pez', label: '🐟 Pez'}, {id: 'lengua', label: '👅 Lengua'}, {id: 'reptar', label: '🐍 Reptar'},
+    {id: 'enroscar', label: '🌀 Enroscarse'}, {id: 'pez', label: '🐟 Pez'}, {id: 'lengua', label: '👅 Lengua'}, {id: 'cabeza', label: '⬆️ Cabeza'}, {id: 'reptar', label: '🐍 Reptar'},
   ],
   commands: [
     ['coil', ['enróscate', 'enroscate', 'enrosca', 'enroscar', 'rosca', 'coil', 'curl up']],
     ['fish', ['pez', 'pescado', 'comida', 'fish', 'food']],
     ['tongue', ['lengua', 'huele', 'tongue', 'smell']],
+    ['headup', ['levanta la cabeza', 'levanta', 'cabeza', 'cabeza arriba', 'arriba', 'mira', 'head up', 'look up', 'head', 'up']],
     ['crawl', ['repta', 'reptar', 'camina', 'crawl', 'slither', 'go']],
   ],
-  help: '<b>Dile a la anaconda</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🌿 <b>libre</b> / free<br>🌀 <b>enróscate</b> / coil · 🐟 <b>pez</b> / fish · 👅 <b>lengua</b> / tongue<br>🐍 <b>repta</b> / crawl · 🔊 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🐟 eliges dónde poner el pez: toca el botón y luego el piso.</small>',
+  help: '<b>Dile a la anaconda</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🌿 <b>libre</b> / free<br>🌀 <b>enróscate</b> / coil · 🐟 <b>pez</b> / fish · 👅 <b>lengua</b> / tongue<br>⬆️ <b>levanta la cabeza</b> / head up · 🐍 <b>repta</b> / crawl · 🔊 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🐟 eliges dónde poner el pez: toca el botón y luego el piso.</small>',
   onPlace, onButton, onTap, command, update,
 });
 ra.cfg.ready = Promise.all([ra.load('anaconda.glb').then(g => { snakeG = g }), ra.load('cabeza.glb').then(g => { headG = g }), ra.load('pez.glb').then(g => { fishG = g }),
   new THREE.TextureLoader().loadAsync('piel.jpg').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; skin = t })]);
 
 function makeTongue() {   // forked tongue, flicked by scaling it in and out
-  const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({color: 0x2a1418, roughness: .5});
+  const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({color: 0x6a2030, roughness: .4});
   const base = new THREE.Mesh(new THREE.CylinderGeometry(.006, .009, .09, 8).rotateX(Math.PI / 2).translate(0, 0, .045), m); g.add(base);
   for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(.002, .005, .07, 6).rotateX(Math.PI / 2).translate(0, 0, .035), m); f.position.z = .088; f.rotation.y = s * .32; g.add(f) }
   g.scale.set(1, 1, .001); return g;
@@ -44,7 +45,7 @@ function onPlace(p, yaw) {
   snake = ra.creature(snakeG, {walkSpeed: .32, run: null, turn: .8, accel: .5, wander: 2.5, nose: .35, rad: .3});
   snake.obj.traverse(o => { if (o.isMesh) o.visible = false });
   snake.pos.copy(p); snake.yaw = yaw; snake.home = p.clone(); ra.world.add(snake.obj); snake.to('Quieta', 0);
-  const head = new THREE.Group(); const hm = ra.prop(headG); hm.rotation.y = HEAD_ROT; const bb = new THREE.Box3().setFromObject(hm); hm.position.set(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z - .035); head.add(hm);   // real anaconda head (Meshy), neck at the origin, snout +z
+  const head = new THREE.Group(); const hm = ra.prop(headG); hm.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.setScalar(1.3) } }); hm.rotation.y = HEAD_ROT; const bb = new THREE.Box3().setFromObject(hm); hm.position.set(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z - .035); head.add(hm);   // real anaconda head (Meshy), neck at the origin, snout +z
   tongue = makeTongue(); tongue.position.set(0, -.008, HEAD_LEN * .9); tongue.scale.x = tongue.scale.y = .55; head.add(tongue); tongue.userData.t = 9;
   B = snakeBody(ra, snake, {len: 5, rMax: .14, skin, head, strike: STRIKE, tile: 1.8}); window.__snake = B;
   say('🐍 ¡Una anaconda verde! Mírala sacar la lengua: así "huele" el aire. Toca 🌀 para que se enrosque.');
@@ -82,20 +83,32 @@ function crawl() {
   snake.goto(tgt, () => { free(); rest(snake); say('🐍 ¿Viste? No tiene patas: empuja con las escamas de la barriga y con sus músculos.') }, {dist: .5});
   say('🐍 ¡A reptar! Se mueve en curvas de S. En el agua es aún más rápida: allí pasa casi toda su vida.');
 }
+function headUp() {
+  if (busy) return; if (coiled) { coiled = false; B.setCoil(false) } busy = ra.busy = true; snake.free = false;
+  B.look = () => ra.world.worldToLocal(ra.camera.getWorldPosition(new THREE.Vector3()));   // she looks at YOU (the phone)
+  const cp = ra.camFloorPos(); const near = () => {
+    B.setLift(true); ra.play('hiss', .4);
+    say('⬆️ ¡Levanta la cabeza y te mira! Mira qué grande es su cabeza… y su lengua de dos puntas: así te "huele".');
+    snake.act('Quieta', 8, () => { B.setLift(false); flick(2); snake.act('Quieta', 1.5, () => { free(); rest(snake) }) }, [[.8, () => flick(4)], [3, () => flick(4)], [5.2, () => flick(4)]]);
+  };
+  if (snake.pos.distanceTo(cp) > 1.6) { say('🐍 Viene hacia ti para que la veas de cerca…'); snake.approach(cp, 1.1, near) } else snake.turnTo(cp, near);
+}
 function tongueBtn() { flick(5); ra.play('hiss', .8); if (!busy) snake.act('Quieta', 2, () => rest(snake));
   say('👅 Su lengua de dos puntas atrapa olores del aire y los lleva a un órgano en la boca. ¡Así "huele" con la lengua!') }
 
 function update(dt) {
   if (fish && fish.userData.in !== undefined && B) { const h = B.headPose; fish.position.copy(h.p).addScaledVector(h.dir, HEAD_LEN * fish.userData.in); fish.rotation.set(0, Math.atan2(h.dir.x, h.dir.z) + Math.PI / 2, Math.PI / 2) }
   if (tongue) { const u = tongue.userData; u.t += dt;
-    const ph = u.t / .32; const k = u.n && ph < u.n ? Math.sin(Math.PI * (ph % 1)) : 0; tongue.scale.z = Math.max(.001, k * .55);
+    const ph = u.t / .32; const k = u.n && ph < u.n ? Math.sin(Math.PI * (ph % 1)) : 0; tongue.scale.z = Math.max(.001, k * .75);
     if (u.n && ph >= u.n) u.n = 0;
+    if (B && B.lift > .5 && !u.n && u.t > 1.2) flick(3);   // head up: keeps tasting the air
     if (!busy && (flickT -= dt) < 0) { flickT = rnd(3, 7); flick(rnd(2, 4) | 0) } }
 }
 
 function onButton(id) {
   if (id === 'lengua') return tongueBtn();
   if (id === 'enroscar') return coil();
+  if (id === 'cabeza') return headUp();
   if (busy) { say('🐍 Espera, está ocupada…'); return }
   if (id === 'pez') ra.ask('pez', 'Toca el piso donde quieres poner el pez');
   else if (id === 'reptar') crawl();
@@ -104,6 +117,7 @@ function onTap(id, p) { if (id === 'pez') { if (coiled) { coiled = false; busy =
 function command(c) {
   if (c === 'speak' || c === 'tongue') return tongueBtn();
   if (c === 'coil') return coil();
+  if (c === 'headup') return headUp();
   if (busy && c !== 'stay') { say('🐍 ¡Está ocupada! Espera un momento.'); return }
   switch (c) {
     case 'come': { const cp = ra.camFloorPos(); snake.free = false; snake.approach(cp, 3.2, () => { snake.hold('Quieta'); flick(3); say('🐍 ¡Aquí está! Mira sus ojos y su nariz: están arriba para respirar y ver mientras nada escondida.') }); say('🐾 ¡Te escuchó! Ya viene reptando.'); break }
