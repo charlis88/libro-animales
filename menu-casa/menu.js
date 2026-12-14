@@ -15,7 +15,8 @@
       ar: 'Tráelo a tu casa', arTag: '📱 CON LA CÁMARA', arTxt: 'Míralo de verdad, de su tamaño real, en tu casa: en tu cuarto, tu habitación o tu patio. ¡Dale comida y juega con él!',
       gTitle: 'Así se trae a tu casa', s1: 'Apunta la cámara al piso', s2: 'Toca la pantalla donde quieras al animal', s3: '¡Dale comida, llámalo y juega con él!',
       note: 'Para papá o mamá: el teléfono pedirá permiso para usar la cámara. Busquen un lugar con espacio y buena luz.',
-      go: '¡Vamos! 📷', back: '← Volver', end: '📱 ¡Ahora tráelo a tu casa!'
+      go: '¡Vamos! 📷', back: '← Volver', end: '📱 ¡Ahora tráelo a tu casa!',
+      p1: 'Aquí lo manejas como un videojuego en tu teléfono o tableta', p2: 'Aquí lo ves de verdad con la cámara, en tu cuarto o tu patio'
     },
     en: {
       title: 'Now you choose!',
@@ -23,7 +24,8 @@
       ar: 'Bring it home', arTag: '📱 WITH THE CAMERA', arTxt: 'See it for real, at its real size, in your home: in your room, your bedroom or your backyard. Feed it and play with it!',
       gTitle: 'How to bring it home', s1: 'Point the camera at the floor', s2: 'Tap the screen where you want the animal', s3: 'Feed it, call it and play with it!',
       note: 'For parents: the phone will ask for permission to use the camera. Find a spot with space and good light.',
-      go: "Let's go! 📷", back: '← Back', end: '📱 Now bring it home!'
+      go: "Let's go! 📷", back: '← Back', end: '📱 Now bring it home!',
+      p1: 'Here you control it like a video game on your phone or tablet', p2: 'Here you see it for real with the camera, in your room or backyard'
     }
   }[L];
 
@@ -61,6 +63,13 @@
 #cm .cmBtns button{font:inherit;font-weight:800;border:0;border-radius:99px;cursor:pointer;padding:.45em 1.4em;font-size:clamp(16px,4.6vmin,32px)}
 #cm .cmGo{background:linear-gradient(#27b6ff,#0a7fd6);color:#fff;box-shadow:0 .9vmin 0 #064f86}
 #cm .cmBack{background:#ffffffd0;color:#234;box-shadow:0 .9vmin 0 #0005}
+#cm .cmRow{position:relative}
+#cm .cmPt{position:absolute;z-index:5;top:16%;left:25%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;transition:left .9s cubic-bezier(.5,0,.3,1),opacity .3s;width:42%}
+#cm .cmPt span{background:#fff;color:#1d2b22;font-weight:800;font-size:clamp(12px,3.3vmin,22px);line-height:1.15;padding:.5em .9em;border-radius:1em;box-shadow:0 .6vmin 0 #0005;text-align:center}
+#cm .cmPt i{font-style:normal;font-size:clamp(34px,11vmin,84px);line-height:1;filter:drop-shadow(0 .5vmin 0 #0006);animation:cmA .7s ease-in-out infinite alternate}
+@keyframes cmA{from{transform:translateY(0)}to{transform:translateY(2.4vmin)}}
+#cm .cmCard.cmOn{transform:scale(1.03);box-shadow:0 1.4vmin 0 #0007,0 0 0 1.1vmin #ffd23f inset,0 0 5vmin #ffd23f}
+#cm.guide .cmPt{display:none}
 #cmEnd{position:fixed;inset:0;z-index:2147482000;pointer-events:none;display:none}
 #cmEnd.on{display:block}
 #cmEnd button{pointer-events:auto;position:absolute;left:50%;top:14px;transform:translateX(-50%);font:800 clamp(16px,4.2vmin,26px) 'Baloo 2','Trebuchet MS',sans-serif;
@@ -70,7 +79,7 @@
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  let cm, voice = null, demo, pending = null, armed = true, pass = false, introFrame = null, grabbed = false;
+  let cm, pt, cards, ptT = null, voice = null, demo, pending = null, armed = true, pass = false, introFrame = null, grabbed = false;
 
   function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function build() {
@@ -82,13 +91,14 @@
     const c1 = el('button', 'cmCard cmPlay');
     const p1 = el('div', 'cmPic'); introFrame = el('canvas'); p1.appendChild(introFrame); p1.appendChild(el('div', 'cmTag', T.playTag));
     c1.appendChild(p1); c1.appendChild(el('div', 'cmTxt', '<b>' + T.play + '</b><span>' + T.playTxt + '</span>'));
-    const c2 = el('button', 'cmCard cmAr cmPulse');
+    const c2 = el('button', 'cmCard cmAr');
     const p2 = el('div', 'cmPic'); p2.style.backgroundImage = 'url(' + BASE + 'demo.jpg)';
     demo = document.createElement('video'); demo.src = BASE + 'demo.mp4'; demo.muted = true; demo.loop = true; demo.playsInline = true;
     demo.setAttribute('playsinline', ''); demo.setAttribute('muted', ''); demo.preload = 'auto';
     p2.appendChild(demo); p2.appendChild(el('div', 'cmTag', T.arTag));
     c2.appendChild(p2); c2.appendChild(el('div', 'cmTxt', '<b>' + T.ar + '</b><span>' + T.arTxt + '</span>'));
     row.appendChild(c1); row.appendChild(c2);
+    pt = el('div', 'cmPt', '<span></span><i>👇</i>'); row.appendChild(pt); cards = [c1, c2];
     const g = el('div', 'cmGuide');
     g.appendChild(el('h1', '', T.gTitle));
     const steps = el('div', 'cmSteps');
@@ -99,12 +109,27 @@
     document.body.appendChild(cm);
     c1.onclick = e => { e.stopPropagation(); choosePlay(); };
     c2.onclick = e => { e.stopPropagation(); showGuide(); };
-    back.onclick = e => { e.stopPropagation(); if (pending) { cm.classList.remove('guide'); say('elige'); } else hide(); };
+    back.onclick = e => { e.stopPropagation(); if (pending) { cm.classList.remove('guide'); explain(); } else hide(); };
     go.onclick = e => { e.stopPropagation(); stopVoice(); location.href = AR; };
   }
   function say(k) {
     stopVoice();
-    try { voice = new Audio(BASE + k + '-' + L + '.mp3'); voice.play().catch(() => {}); } catch (e) {}
+    try { voice = new Audio(BASE + k + '-' + L + '.mp3'); voice.__p = voice.play(); if (voice.__p) voice.__p.catch(() => {}); } catch (e) {}
+  }
+  function point(i) {
+    if (!pt) return;
+    pt.style.left = i ? '75%' : '25%'; pt.querySelector('span').textContent = i ? T.p2 : T.p1;
+    cards.forEach((c, k) => c.classList.toggle('cmOn', k === i));
+  }
+  // card 1 explained, then the arrow moves to card 2 (follows the voice; timer if audio can't play)
+  function explain() {
+    clearTimeout(ptT); point(0);
+    const next = () => { clearTimeout(ptT); point(1); say('opcion2'); };
+    say('opcion1');
+    const a = voice; let done = false;
+    const go = () => { if (done || voice !== a) return; done = true; next(); };
+    if (a) { a.addEventListener('ended', () => setTimeout(go, 350)); a.addEventListener('error', go); if (a.__p) a.__p.catch(() => { ptT = setTimeout(go, 4500); }); }
+    ptT = setTimeout(go, 13000);
   }
   function stopVoice() { if (voice) { try { voice.pause(); } catch (e) {} voice = null; } }
   function grabFrame(v) {
@@ -119,15 +144,15 @@
     if (!grabbed) grabFrame(v);
     cm.classList.remove('guide'); cm.classList.add('on');
     demo.play().catch(() => {});
-    say('elige');
+    explain();
   }
   function showGuide() {
-    build(); cm.classList.add('on', 'guide');
+    build(); clearTimeout(ptT); cm.classList.add('on', 'guide');
     const st = cm.querySelectorAll('.cmStep'); st.forEach(s => s.classList.remove('in'));
     st.forEach((s, i) => setTimeout(() => s.classList.add('in'), 250 + i * 900));
     say('guia');
   }
-  function hide() { stopVoice(); if (cm) { cm.classList.remove('on', 'guide'); try { demo.pause(); } catch (e) {} } }
+  function hide() { clearTimeout(ptT); stopVoice(); if (cm) { cm.classList.remove('on', 'guide'); try { demo.pause(); } catch (e) {} } }
   function choosePlay() {
     hide();
     const f = pending; pending = null;
