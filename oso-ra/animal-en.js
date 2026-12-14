@@ -1,5 +1,6 @@
 // Oso polar en realidad aumentada: pescado, se para en dos patas, rueda en la nieve, el osezno mama a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278308';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278800';
+import {snoutOf, teatsOnBody, latch, milk} from '../ra-comun/leche.js?v=5';
 
 let mom = null, cub = null, momG = null, cubG = null, fishG = null, busy = false, fish = null, snow = null;
 const say = t => ra.msg(t);
@@ -71,13 +72,20 @@ function roll() {
   ra.playLoop('nieve', .8); mom.act('Lado', 1.2, () => mom.act('Rodar', 4, () => mom.act('Rodar', 4, () => mom.act('Lado', 1.5, () => { ra.stop('nieve'); mom.to('Quieta', .9); free(); rest(mom);
     say("🐻‍❄️ Did you know? Her fur isn't white: it's clear and hollow. And her skin is black to keep the sun's heat!") }, [], .6), [], .1), [], .5), [], .9);
 }
+let TEATS = null;
 function nurse() {
   if (busy) return; busy = ra.busy = true; mom.free = false; say("🍼 Mom lies on her side so her cub can drink milk…");
   mom.act('Lado', 1.4, () => {
     mom.hold('Lado');
     cub.goto(mom.local(.75, 0, -.1), () => cub.turnTo(mom.local(0, 0, -.1), () => {
-      say("🍼 It's drinking milk! Polar bear milk is as rich as cream: that's how the cub grows strong against the cold.");
-      ra.playLoop('mamar', .6); cub.act('Mamar', 10, () => { ra.stop('mamar'); mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say("🐻‍❄️ Full tummy! The cub stays with its mom for more than two years.") });
+      const mouth = snoutOf(cub, {r: .3}), m0 = mouth.at(), my = ra.world.worldToLocal(m0.clone()).y + .02;
+      if (TEATS) TEATS.forEach(t => t.removeFromParent());
+      TEATS = teatsOnBody(ra, mom, mom.local(1.4, my, -.1), mom.local(0, my, -.1), {parent: 'spine', n: 2, gap: .1});
+      const tip = TEATS.length ? TEATS.reduce((a, t) => t.getWorldPosition(new THREE.Vector3()).distanceTo(m0) < a.getWorldPosition(new THREE.Vector3()).distanceTo(m0) ? t : a) : null;
+      const L = tip ? latch(ra, cub, mouth, () => tip.getWorldPosition(new THREE.Vector3()), {k: 3, maxY: .05}) : {stop() {}};
+      const M = milk(ra, () => mouth.at(), {every: 1.1, r: .006});
+      say("🍼 The cub drinks milk from its mom's teats! Polar bear milk is as rich as cream, so the cub grows strong against the cold.");
+      ra.playLoop('mamar', .9); cub.act('Mamar', 14, () => { L.stop(); M.stop(); TEATS.forEach(t => t.visible = false); ra.stop('mamar'); mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say("🐻‍❄️ Full tummy! The cub stays with its mom for more than two years.") });
     }), {dist: .15});
   }, [], .9);
 }

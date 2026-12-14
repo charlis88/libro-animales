@@ -1,8 +1,9 @@
 // Ballena azul y su cría en realidad aumentada: el animal más grande que ha existido nada por el aire como en el mar.
 // La cría nada siempre a su lado y mama junto a su barriga; la mamá canta, sopla agua y come kril.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278308';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797278308';
-import {sea} from '../ra-comun/mar.js?v=1797278308';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278800';
+import {flyer, rings} from '../ra-comun/vuelo.js?v=1797278800';
+import {sea} from '../ra-comun/mar.js?v=1797278800';
+import {snoutOf} from '../ra-comun/leche.js?v=5';
 
 let mom = null, momG = null, calf = null, calfG = null, busy = false, F = null, FC = null, S = null, R = null, deep = false, nursing = false, chub = 1, spray = null, krill = null;
 const say = t => ra.msg(t);
@@ -65,7 +66,7 @@ function nurse() {
   later(15, () => { ra.stop('mamar'); nursing = false; chub = Math.min(1.18, chub + .06); calf.obj.scale.set(chub, chub, 1 + (chub - 1) * .4); free(); ra.play('cria', .6); say("🐳 What a full tummy! Look: it's a little chubbier now.") });
 }
 function milk() {
-  const p = mom.local(NURSE.x - 1, mom.yOff + 1, NURSE.z + 1.5); const N = 60, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) pos.set([p.x + rnd(-.5, .5), p.y + rnd(-.5, .5), p.z + rnd(-.5, .5)], i * 3);
+  let p = mom.local(NURSE.x - 1, mom.yOff + 1, NURSE.z + 1.5); try { p = ra.world.worldToLocal(snoutOf(calf, {head: 'h2', r: 4}).at()) } catch (e) {}   // the milk cloud comes out at the calf's mouth const N = 60, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) pos.set([p.x + rnd(-.5, .5), p.y + rnd(-.5, .5), p.z + rnd(-.5, .5)], i * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const m = new THREE.Points(g, new THREE.PointsMaterial({color: 0xffffff, size: .35 * ra.k, transparent: true, opacity: .8, depthWrite: false})); m.userData.t = 0; ra.world.add(m);
   (spray ||= []).push(m);

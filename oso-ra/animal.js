@@ -1,5 +1,6 @@
 // Oso polar en realidad aumentada: pescado, se para en dos patas, rueda en la nieve, el osezno mama a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797278308';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797278800';
+import {snoutOf, teatsOnBody, latch, milk} from '../ra-comun/leche.js?v=5';
 
 let mom = null, cub = null, momG = null, cubG = null, fishG = null, busy = false, fish = null, snow = null;
 const say = t => ra.msg(t);
@@ -71,13 +72,20 @@ function roll() {
   ra.playLoop('nieve', .8); mom.act('Lado', 1.2, () => mom.act('Rodar', 4, () => mom.act('Rodar', 4, () => mom.act('Lado', 1.5, () => { ra.stop('nieve'); mom.to('Quieta', .9); free(); rest(mom);
     say('🐻‍❄️ ¿Sabías? Su pelo no es blanco: es transparente y hueco. ¡Y su piel es negra para guardar el calor del sol!') }, [], .6), [], .1), [], .5), [], .9);
 }
+let TEATS = null;
 function nurse() {
   if (busy) return; busy = ra.busy = true; mom.free = false; say('🍼 La mamá se echa de lado para que su osezno tome leche…');
   mom.act('Lado', 1.4, () => {
     mom.hold('Lado');
     cub.goto(mom.local(.75, 0, -.1), () => cub.turnTo(mom.local(0, 0, -.1), () => {
-      say('🍼 ¡Toma leche! La leche de osa polar es tan gordita como la crema: así el osezno crece fuerte contra el frío.');
-      ra.playLoop('mamar', .6); cub.act('Mamar', 10, () => { ra.stop('mamar'); mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say('🐻‍❄️ ¡Barriga llena! El osezno se queda con su mamá más de dos años.') });
+      const mouth = snoutOf(cub, {r: .3}), m0 = mouth.at(), my = ra.world.worldToLocal(m0.clone()).y + .02;
+      if (TEATS) TEATS.forEach(t => t.removeFromParent());
+      TEATS = teatsOnBody(ra, mom, mom.local(1.4, my, -.1), mom.local(0, my, -.1), {parent: 'spine', n: 2, gap: .1});
+      const tip = TEATS.length ? TEATS.reduce((a, t) => t.getWorldPosition(new THREE.Vector3()).distanceTo(m0) < a.getWorldPosition(new THREE.Vector3()).distanceTo(m0) ? t : a) : null;
+      const L = tip ? latch(ra, cub, mouth, () => tip.getWorldPosition(new THREE.Vector3()), {k: 3, maxY: .05}) : {stop() {}};
+      const M = milk(ra, () => mouth.at(), {every: 1.1, r: .006});
+      say('🍼 ¡Toma leche de las tetas de su mamá! La leche de osa polar es tan gordita como la crema: así el osezno crece fuerte contra el frío.');
+      ra.playLoop('mamar', .9); cub.act('Mamar', 14, () => { L.stop(); M.stop(); TEATS.forEach(t => t.visible = false); ra.stop('mamar'); mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say('🐻‍❄️ ¡Barriga llena! El osezno se queda con su mamá más de dos años.') });
     }), {dist: .15});
   }, [], .9);
 }

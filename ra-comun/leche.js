@@ -7,16 +7,18 @@ export function snoutOf(c, o = {}) {
   const hp = head.getWorldPosition(new THREE.Vector3()), f = c.fwd ? c.fwd() : new THREE.Vector3(0, 0, 1);
   const fw = new THREE.Vector3(f.x, 0, f.z).normalize(), R = (o.r || .45) * c.obj.getWorldScale(new THREE.Vector3()).x;
   let best = null, bs = -1e9; const v = new THREE.Vector3();
-  c.obj.traverse(q => { if (!q.isSkinnedMesh || !q.visible) return; const P = q.geometry.attributes.position;
+  c.obj.traverse(q => { if (!q.isSkinnedMesh || !q.visible) return; const P = q.geometry.attributes.position, SI = q.geometry.attributes.skinIndex, SW = q.geometry.attributes.skinWeight;
     for (let i = 0; i < P.count; i += 2) { v.fromBufferAttribute(P, i); q.applyBoneTransform(i, v); v.applyMatrix4(q.matrixWorld);
-      if (v.distanceTo(hp) > R) continue; const s = v.clone().sub(hp).dot(fw) - Math.abs(v.y - hp.y) * (o.flat || 0); if (s > bs) { bs = s; best = v.clone() } } });
+      if (v.distanceTo(hp) > R) continue;
+      if (o.skip) { let bi = 0, bw = -1; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > bw) { bw = w; bi = SI.getComponent(i, j) } } if (o.skip.test(q.skeleton.bones[bi].name)) continue } const s = v.clone().sub(hp).dot(fw) - Math.abs(v.y - hp.y) * (o.flat || 0); if (s > bs) { bs = s; best = v.clone() } } });
   return {head, off: best ? head.worldToLocal(best) : new THREE.Vector3(), at() { return head.localToWorld(this.off.clone()) }};
 }
 
 // An udder with teats, parented to the mother so it moves with her. pos/size in the mother's own (unscaled) frame.
 export function udder(mom, o = {}) {
   const g = new THREE.Group(); const [x, y, z] = o.pos, [sx, sy, sz] = o.size || [.12, .07, .12];
-  const skin = new THREE.MeshStandardMaterial({color: o.color || 0xd8c3a8, roughness: .75});
+  let skin = new THREE.MeshStandardMaterial({color: o.color || 0xd8c3a8, roughness: .75});
+  if (o.skin) mom.obj.traverse(q => { if (q.isMesh && q.material && q.material.map && skin.map == null) { skin = q.material.clone(); skin.color = new THREE.Color(o.color || 0xffffff) } });   // mother's own skin texture
   const teatM = new THREE.MeshStandardMaterial({color: o.teatColor || 0xb08a80, roughness: .6});
   const bag = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin); bag.scale.set(sx, sy, sz); bag.castShadow = true; g.add(bag);
   const n = o.teats || 4, tl = o.teatLen || sy * .55, tr = o.teatR || sy * .16; g.userData.teats = [];
@@ -64,4 +66,21 @@ export function milk(ra, from, o = {}) {
   };
   ra.tickers.push(f);
   return {stop() { const i = ra.tickers.indexOf(f); if (i >= 0) ra.tickers.splice(i, 1); ra.world.remove(bead); for (const d of drops) ra.world.remove(d); drops.length = 0 }};
+}
+
+// Small teats placed on the mother's real body surface (found with a ray from the baby's side), riding a bone so they follow her pose.
+export function teatsOnBody(ra, mom, from, to, o = {}) {
+  const W = p => ra.world.localToWorld(p.clone()); mom.obj.updateMatrixWorld(true);
+  const a = W(from), dir = W(to).sub(a).normalize(), rc = new THREE.Raycaster(a, dir);
+  const meshes = []; mom.obj.traverse(q => { if (q.isMesh && q.visible) meshes.push(q) });
+  const h = rc.intersectObjects(meshes, false)[0]; if (!h) return [];
+  const bone = mom.obj.getObjectByName(o.parent || 'chest') || mom.obj, mat = new THREE.MeshStandardMaterial({color: o.color || 0x9c5f63, roughness: .5});
+  const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(), tips = [], n = o.n || 2, s = ra.world.scale.x;
+  for (let i = 0; i < n; i++) {
+    const p = h.point.clone().addScaledVector(side, (i - (n - 1) / 2) * (o.gap || .09) * s).addScaledVector(dir, -.004 * s);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(o.r || .013, 10, 8), mat); bone.add(t); t.position.copy(bone.worldToLocal(p.clone()));
+    t.scale.setScalar(s / bone.getWorldScale(new THREE.Vector3()).x);
+    tips.push(t);
+  }
+  return tips;
 }

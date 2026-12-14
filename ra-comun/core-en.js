@@ -5,8 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797278308';
-import {finder} from './flecha.js?v=1797278308';
+import {liveLang} from './idioma.js?v=1797278800';
+import {finder} from './flecha.js?v=1797278800';
 const PAGE_LANG = 'en';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -56,7 +56,7 @@ export class RA {
     this.cmds = [...(cfg.commands || []), ...COMMON];
     this.lang = PAGE_LANG === 'en' ? 'en-US' : 'es-US';
     this.wireButtons();
-    window.__ra = this;
+    window.__ra = this; window.THREE = window.THREE || THREE;
   }
   // ---------- DOM ----------
   buildDOM() {

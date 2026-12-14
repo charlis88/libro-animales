@@ -1,5 +1,6 @@
 // Mono aullador en realidad aumentada: cambur, aullido, colgarse de la cola en una rama, bebé en la espalda que mama.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797278308';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797278800';
+import {snoutOf, teatsOnBody, milk} from '../ra-comun/leche.js?v=5';
 
 let mom = null, baby = null, momG, babyG, bananaG, ramaG;
 let banana = null, stand = null, busy = false, babyOn = 'floor', hanging = false;
@@ -111,7 +112,12 @@ function nurse() {
     babyOn = 'nurse'; baby.pos.copy(mom.local(NURSE.x, 0, NURSE.z)); baby.yaw = mom.yaw + Math.PI; babyUpright(true);
     baby.obj.position.set(baby.pos.x, baby.yOff, baby.pos.z); baby.obj.rotation.y = baby.yaw; baby.to('Mamar', .3);
     say('🍼 Se para y se abraza a la barriga de su mamá para tomar leche. Los bebés toman leche casi un año.');
-    ra.playLoop('mamar', .5); mom.act('Sentado', 9, () => { ra.stop('mamar'); babyUpright(false); baby.pos.copy(mom.local(.38, 0, .1)); baby.yaw = mom.yaw; babyFloor(false); busy = ra.busy = false; mom.free = true; mom.idle(); say('🐒 ¡Barriga llena! En la selva el bebé viaja agarrado a su mamá, pero aquí se queda a su lado.') });
+    let M = {stop() {}}, T = [], w = 0; const go = dt => { if ((w += dt) < .6) return; ra.tickers.splice(ra.tickers.indexOf(go), 1); baby.obj.updateMatrixWorld(true); const mouth = snoutOf(baby, {r: .2}), m = ra.world.worldToLocal(mouth.at());
+      const ch = ra.world.worldToLocal(mom.obj.getObjectByName('chest').getWorldPosition(new THREE.Vector3())), y = ch.y - .06, b = ra.world.worldToLocal(mom.obj.getWorldPosition(new THREE.Vector3())).setY(y);
+      T = teatsOnBody(ra, mom, m.clone().setY(y).addScaledVector(b.clone().sub(m.clone().setY(y)).normalize(), -.3), b, {parent: 'chest', n: 2, gap: .09, r: .009, color: 0x6e4a46});
+      if (T.length) { const t = ra.world.worldToLocal(T[0].getWorldPosition(new THREE.Vector3())); baby.obj.position.add(t.sub(m)); baby.obj.updateMatrixWorld(true) }   // mom holds the baby up to her chest, mouth on the teat
+      M = milk(ra, () => mouth.at(), {every: 1.2, r: .004}) }; ra.tickers.push(go);
+    ra.playLoop('mamar', .9); mom.act('Sentado', 12, () => { M.stop(); T.forEach(t => t.removeFromParent()); ra.stop('mamar'); babyUpright(false); baby.pos.copy(mom.local(.38, 0, .1)); baby.yaw = mom.yaw; babyFloor(false); busy = ra.busy = false; mom.free = true; mom.idle(); say('🐒 ¡Barriga llena! En la selva el bebé viaja agarrado a su mamá, pero aquí se queda a su lado.') });
   }, {dist: .12});
 }
 

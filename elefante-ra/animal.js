@@ -1,5 +1,6 @@
 // Elefante africano en realidad aumentada: maní, balde de agua, ducha con la trompa, bebé que mama.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797278308';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797278800';
+import {snoutOf, udder, latch, milk} from '../ra-comun/leche.js?v=5';
 
 let mom = null, baby = null, momG = null, babyG = null, maniG = null, baldeG = null;
 let pile = null, bucket = null, water = 1, busy = false;
@@ -68,6 +69,7 @@ function onPlace(p, yaw) {
   mom = ra.creature(momG, {walkSpeed: .5, turn: .9, accel: .6, wander: 3, once: ['Pisoton', 'Barrito']});
   mom.pos.copy(p); mom.yaw = yaw; mom.home = p.clone(); ra.world.add(mom.obj); mom.to('Quieta', 0);
   baby = ra.creature(babyG, {walkSpeed: .2, run: 'Trote', runSpeed: .44, turn: 2.2, accel: 1.2, wander: 1.5, once: ['Pisoton']});
+  UD = udder(mom, {pos: [0, 1.16, .18], size: [.24, .09, .13], teats: 2, skin: true, color: 0xd0ccc8, teatColor: 0x6f6562});   // elephants have 2 breasts between the front legs
   baby.pos.copy(mom.local(1.25, 0, -.4)); baby.yaw = yaw; ra.world.add(baby.obj); baby.to('Quieta', 0);
   babyFollow();
   ra.world.add(spray); ra.tickers.push(sprayTick);
@@ -117,13 +119,19 @@ function shower() {
       [3.25, () => { emitting = 1.6; ra.play('ducha', 1) }], [4.0, () => ra.play('splash', .8, .9)]]);
   });
 }
+let UD = null;
 function nurse() {
   if (!baby) return; busy = ra.busy = true; mom.hold('Quieta');
   say('🍼 El bebé va a tomar leche de su mamá…');
-  const spot = () => mom.local(1.05, 0, .3);
-  baby.goto(spot(), () => { baby.turnTo(mom.local(0, 0, .3), () => {
-    say('🍼 ¡Está mamando! Dobla la trompa hacia arriba y toma la leche con la boca. Toma unos 10 litros al día.');
-    ra.playLoop('mamar', .7); baby.act('Mamar', 9, () => { ra.stop('mamar'); busy = ra.busy = false; babyFollow(); mom.idle(); say('🐘 ¡Barriga llena! Los bebés elefantes toman leche hasta los 2 o 3 años.') })
+  const spot = () => mom.local(.95, 0, .25);
+  baby.goto(spot(), () => { baby.turnTo(mom.local(0, 0, .25), () => {
+    const mouth = snoutOf(baby, {r: .5, skip: /^tr|^ear/, flat: .6}), m0 = mouth.at();
+    const tip = UD.userData.teats.reduce((a, t) => t.getWorldPosition(new THREE.Vector3()).distanceTo(m0) < a.getWorldPosition(new THREE.Vector3()).distanceTo(m0) ? t : a);
+    const L = latch(ra, baby, mouth, () => tip.getWorldPosition(new THREE.Vector3()), {k: 3, maxY: .05, bend: [['neck', 'x', -.45], ['head', 'x', -.3]]});
+    const M = milk(ra, () => mouth.at(), {every: 1});
+    say('🍼 ¡Está mamando! Las mamás elefante tienen dos tetas entre las patas de adelante. El bebé dobla la trompa hacia arriba y toma la leche con la boca.');
+    ra.playLoop('mamar', .9); baby.act('Mamar', 14, () => { L.stop(); M.stop(); ra.stop('mamar'); busy = ra.busy = false; babyFollow(); mom.idle(); say('🐘 ¡Barriga llena! Los bebés elefantes toman leche hasta los 2 o 3 años.') },
+      [[6, () => say('🍼 ¡Toma unos 10 litros de leche al día!')]]);
   }) }, {dist: .12});
 }
 function trumpet() { if (busy) return; mom.act('Barrito', 3, () => giveRest(mom), [[.35, () => ra.play('barrito', 1)]]); say('📢 ¡Barrito! Así se comunican los elefantes… ¡y también por el piso, con sus patas!') }

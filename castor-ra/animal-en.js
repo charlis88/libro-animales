@@ -1,5 +1,5 @@
 // Castor en realidad aumentada: roe un árbol hasta tumbarlo, golpe de cola, las crías maman a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278308';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278800';
 
 let mom = null, momG = null, kitG = null, treeG = null, busy = false, kits = [], tree = null, chips = [];
 const say = t => ra.msg(t);
@@ -9,7 +9,7 @@ const ra = new RA({
   emoji: '🦫', title: "Real-size beaver", theName: "the beaver",
   intro: "Put a mother beaver and her kits in your room or yard. Give her a tree and watch her gnaw it until it falls, make her slap her tail, and let the kits drink milk.",
   placeText: "Ready! Tap the floor where you want the beaver to appear",
-  sounds: {gnaw: 'gnawS.mp3', slap: 'slap.mp3', kits: 'kits.mp3', call: 'beaver.mp3', fall: 'fall.mp3', pasos: '../ra-comun/snd/pasos2.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  sounds: {gnaw: 'gnawS.mp3', roer: 'gnaw2.mp3', crack: 'crack.mp3', crash: 'crash.mp3', slap: 'slap.mp3', kits: 'kits.mp3', call: 'beaver.mp3', fall: 'fall.mp3', pasos: '../ra-comun/snd/pasos2.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
   steps: [{snd: 'pasos', who: () => mom, vol: .25}],
   usdz: 'castor.usdz', qlimg: 'castor-ql.jpg',
   sizes: {"Real size": 1, "Giant": 2},
@@ -63,7 +63,7 @@ function placeTree(p) {
   mom.approach(p, GNAW_REACH, () => {
     mom.act('Sentarse', 1.0, () => {
       say("🦷 Let's gnaw! Her teeth cut wood like a chisel. Look at the wood chips fly.");
-      const g = () => ra.play('gnaw', .8);
+      const g = () => {}; ra.playLoop('roer', 1);   // continuous wood-gnawing while she bites the trunk
       mom.act('Roer', 8, () => fell(), [[0, g], [.1, () => notch.material.opacity = .4], [3.8, g], [4, () => { notch.material.opacity = .8; notch.scale.set(.75, 1.25, .75) }], [6.5, () => { say("🦫 Almost there… watch out, it's going to fall!") }], [7.6, g]], .3);
     }, [], .3);
   });
@@ -72,7 +72,7 @@ function fell() {
   const T = tree; const away = T.position.clone().sub(mom.pos).setY(0).normalize();
   T.userData.notch.visible = false;
   T.userData.fall = {t: 0, axis: new THREE.Vector3(away.z, 0, -away.x).normalize(), ang: 0, v: 0};
-  ra.play('fall', 1); say("🌲 CRAAACK! The tree fell! A beaver can cut down a small tree in a single night.");
+  ra.stop('roer'); ra.play('crack', 1); say("🌲 CRAAACK! The tree fell! A beaver can cut down a small tree in a single night.");
   mom.act('Pararse', 1.0, () => { mom.to('Quieta', .4); free(); rest(mom); kits.forEach(k => k.act('Juego', 1.2, () => kitBeside(k)));
     setTimeout(() => say("🏠 With logs, branches and mud they build dams in rivers… and their houses, called lodges!"), 3500) }, [], .3);
 }
@@ -106,7 +106,7 @@ function speak() { ra.play(Math.random() < .5 ? 'kits' : 'call', 1); kits.forEac
 function update(dt) {
   if (tree && tree.userData.fall) { const F = tree.userData.fall;
     if (F.ang < 1.48) { F.v += dt * (1.2 + F.ang * 6); F.ang = Math.min(1.48, F.ang + F.v * dt); tree.userData.top.quaternion.setFromAxisAngle(F.axis, F.ang) }
-    else if (!F.done) { F.done = true; F.drop = 0; ra.play('slap', .5, .7) }
+    else if (!F.done) { F.done = true; F.drop = 0; ra.play('crash', 1) }
     if (F.drop !== undefined && F.drop < 1) { F.drop = Math.min(1, F.drop + dt * 3.5); const top = tree.userData.top; top.position.y = CUT - (CUT - .045) * F.drop * F.drop; const aw = new THREE.Vector3(-F.axis.z, 0, F.axis.x); top.position.x = aw.x * .12 * F.drop; top.position.z = aw.z * .12 * F.drop } }
   if (tree) for (const c of tree.userData.clips) { c.frame.updateWorldMatrix(true, false); c.plane.copy(c.base).applyMatrix4(c.frame.matrixWorld) }
   if (mom && mom.st && mom.st.clip === 'Roer' && tree && Math.random() < dt * 14) spawnChip();
