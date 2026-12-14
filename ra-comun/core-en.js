@@ -59,7 +59,7 @@ export class RA {
   buildDOM() {
     const c = this.cfg;
     document.body.insertAdjacentHTML('beforeend', `
-<div id="start"><h1>${c.emoji} ${c.title}</h1><p>${c.intro}</p>
+<div id="start"><a id="pageLang" class="b" href="./" style="position:absolute;top:12px;right:12px;text-decoration:none">🇪🇸 Español</a><h1>${c.emoji} ${c.title}</h1><p>${c.intro}</p>
   <button class="b big" id="bMic">🎤 1. Allow microphone</button>
   <button class="b big green" id="bAR">📷 2. Open the camera</button>
   <button class="b" id="b3D">👀 View without camera</button>
