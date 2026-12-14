@@ -1,8 +1,8 @@
 // Medusa melena de león en realidad aumentada: flota en el aire de tu cuarto como si fuera el mar,
 // con burbujas y rayos de luz; late su campana para nadar, y unos pececitos se esconden entre sus tentáculos.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797278800';
-import {flyer} from '../ra-comun/vuelo.js?v=1797278800';
-import {sea, school} from '../ra-comun/mar.js?v=1797278800';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279042';
+import {flyer} from '../ra-comun/vuelo.js?v=1797279042';
+import {sea, school} from '../ra-comun/mar.js?v=1797279042';
 
 let jelly = null, jellyG = null, fishG = null, busy = false, F = null, S = null, fish = null, tent = null, pulse = 0, pulseRate = 1, nextT = 6, deep = false;
 const say = t => ra.msg(t);
@@ -13,7 +13,7 @@ const ra = new RA({
   emoji: '🪼', title: 'Medusa melena de león', theName: 'a la medusa',
   intro: 'Convierte tu cuarto en el fondo del mar: una medusa melena de león flota en el aire entre burbujas y rayos de luz. Mírala latir para nadar y suelta pececitos que se esconden entre sus tentáculos.',
   placeText: '¡Listo! Toca el piso donde quieres que flote la medusa',
-  sounds: {mar: 'mar.mp3'},
+  sounds: {mar: '../ra-comun/snd/submarino.mp3'},
   usdz: 'medusa.usdz', qlimg: 'medusa-ql.jpg',
   sizes: {'Mediana': 1, 'Pequeña': .4, 'Gigante': 4},
   sizeMsg: {'Mediana': '🪼 Mediana: su campana mide medio metro.', 'Pequeña': '🪼 Pequeña, como las que llegan a la playa.', 'Gigante': '😮 ¡Gigante! Las más grandes tienen una campana de 2 metros y tentáculos más largos que una ballena azul.'},
@@ -64,7 +64,7 @@ function onPlace(p, yaw) {
   jelly.custom = dt => F.update(dt);
   S = sea(ra, {radius: 1.3, height: 2.4}); S.center(p);
   fish = school(ra, fishG, 7, .07);
-  lastP.set(p.x, jelly.yOff, p.z); ra.play('mar', .35);
+  lastP.set(p.x, jelly.yOff, p.z); ra.play('mar', .55);
   say('🪼 ¡Una medusa melena de león! Es la medusa más grande del mundo. No tiene cerebro, ni corazón, ni huesos: ¡es casi pura agua!');
 }
 const free = () => { busy = ra.busy = false; nextT = rnd(6, 10) };

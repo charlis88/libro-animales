@@ -1,7 +1,7 @@
 // Pulpo en realidad aumentada: cambia de color para camuflarse, atrapa un cangrejo con sus brazos
 // y suelta su tinta para escapar como un cohete. Con burbujas y rayos de luz, como en el fondo del mar.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797278800';
-import {sea} from '../ra-comun/mar.js?v=1797278800';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279042';
+import {sea} from '../ra-comun/mar.js?v=1797279042';
 
 let octo = null, octoG = null, crabG = null, crab = null, busy = false, S = null, inks = [], ci = 0, deep = false;
 const say = t => ra.msg(t);
@@ -19,7 +19,7 @@ const ra = new RA({
   emoji: '🐙', title: 'Pulpo', theName: 'al pulpo',
   intro: 'Pon un pulpo en el piso de tu cuarto como si fuera el fondo del mar. Míralo cambiar de color, dale un cangrejo para que lo atrape con sus brazos y haz que suelte su tinta para escapar.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el pulpo',
-  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3', pinzas: '../ra-comun/snd/pinzas.mp3'},
+  sounds: {mar: '../ra-comun/snd/submarino.mp3', chorro: 'splash.mp3', pinzas: '../ra-comun/snd/pinzas.mp3'},
   usdz: 'pulpo.usdz', qlimg: 'pulpo-ql.jpg',
   sizes: {'Tamaño real': 1, 'Grande': 2.5},
   sizeMsg: {'Grande': '🔍 Grande, para ver sus ventosas.'},
@@ -50,7 +50,7 @@ function tintTo(col, mix) { TINT.col0 = TINT.u.uTint.value.clone(); TINT.col1 = 
 function onPlace(p, yaw) {
   octo = ra.creature(octoG, {walkSpeed: .12, walk: 'Caminar', turn: 1.2, accel: .3, wander: .4, nose: .3, rad: .3});
   tintable(octo.obj); octo.pos.copy(p); octo.yaw = yaw; octo.home = p.clone(); ra.world.add(octo.obj); octo.to('Quieta', 0);
-  S = sea(ra, {radius: 1.4, height: 1.8, bubbleSize: .02}); S.center(p); ra.play('mar', .35);
+  S = sea(ra, {radius: 1.4, height: 1.8, bubbleSize: .02}); S.center(p); ra.play('mar', .55);
   say('🐙 ¡Un pulpo! Tiene 8 brazos llenos de ventosas, 3 corazones y ¡sangre azul! Toca 🎨 para ver cómo cambia de color.');
 }
 const free = () => { busy = ra.busy = false; octo.free = true };

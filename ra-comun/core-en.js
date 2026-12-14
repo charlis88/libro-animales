@@ -5,8 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797278800';
-import {finder} from './flecha.js?v=1797278800';
+import {liveLang} from './idioma.js?v=1797279042';
+import {finder} from './flecha.js?v=1797279042';
 const PAGE_LANG = 'en';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -222,7 +222,7 @@ export class RA {
     const anchor = this.creatures[0]; const before = new THREE.Vector3();
     if (anchor) anchor.obj.getWorldPosition(before);
     this.k = k; this.world.scale.setScalar(k); this.world.updateMatrixWorld(true);
-    if (anchor) { const after = new THREE.Vector3(); anchor.obj.getWorldPosition(after); this.world.position.add(before.sub(after)) }
+    if (anchor) { const after = new THREE.Vector3(); anchor.obj.getWorldPosition(after); this.world.position.add(before.sub(after).setY(0)) }   // keep the real floor where it is (flyers have yOff)
   }
   // ---------- voice ----------
   findCmd(text) {
@@ -395,7 +395,7 @@ export class RA {
     for (const c of this.creatures) c.update(dt);
     for (const f of this.tickers) f(dt);
     if (!this.find && this.cfg.finder !== false) this.find = finder(() => this.camera, () => { const a = this.cfg.findWho ? this.cfg.findWho() : this.creatures[0];
-      return a && a.obj ? a.obj.getWorldPosition(this._fp || (this._fp = new THREE.Vector3())) : null }, {emoji: this.cfg.emoji, top: () => (this.cfg.viewH || 1) * this.k});   // arrow to the animal when it is out of view
+      return a && a.obj ? a.obj.getWorldPosition(this._fp || (this._fp = new THREE.Vector3())) : null }, {emoji: this.cfg.emoji, top: () => (this.cfg.viewH || 1) * this.k, near: () => (this.cfg.findNear || 0) * this.k});   // arrow to the animal when it is out of view
     if (this.find) this.find(dt);
     this.stepSounds();
     if ((this.occT -= dt) < 0) { this.occT = 1; occlude(this.world) }   // new props/animals get furniture occlusion too

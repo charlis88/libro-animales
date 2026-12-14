@@ -1,5 +1,5 @@
 // Pingüino emperador en realidad aumentada: pescado, se desliza de panza en la nieve, el polluelo a su lado pide comida, llamada.
-import {RA, THREE, rnd, attach, detach} from '../ra-comun/core-en.js?v=1797278800';
+import {RA, THREE, rnd, attach, detach} from '../ra-comun/core-en.js?v=1797279042';
 
 let mom = null, chick = null, momG = null, chickG = null, fishG = null, busy = false, fish = null, snow = null, slide = null, sparks = [];
 const say = t => ra.msg(t);

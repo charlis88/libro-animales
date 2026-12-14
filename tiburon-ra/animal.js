@@ -1,9 +1,9 @@
 // Tiburón ballena en realidad aumentada: el pez más grande del mundo nada por el aire de tu cuarto
 // como si fuera el mar (burbujas, rayos de luz). Come plancton con la boca abierta, lo acompañan pececitos
 // y nada a tu lado sin peligro: es un gigante tranquilo.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797278800';
-import {flyer} from '../ra-comun/vuelo.js?v=1797278800';
-import {sea, school} from '../ra-comun/mar.js?v=1797278800';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279042';
+import {flyer, passOver} from '../ra-comun/vuelo.js?v=1797279042';
+import {sea, school} from '../ra-comun/mar.js?v=1797279042';
 
 let shark = null, sharkG = null, fishG = null, busy = false, F = null, S = null, fish = null, plank = null, deep = false;
 const say = t => ra.msg(t);
@@ -14,21 +14,23 @@ const ra = new RA({
   emoji: '🦈', title: 'Tiburón ballena', theName: 'al tiburón ballena',
   intro: 'Convierte tu cuarto o tu patio en el mar: el tiburón ballena, el pez más grande del mundo, nada por el aire entre burbujas. Dale plancton, mira a los pececitos que lo acompañan y déjalo nadar a tu lado.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el tiburón ballena',
-  sounds: {mar: 'mar.mp3', nado: '../ra-comun/snd/nado.mp3'},
+  sounds: {mar: '../ra-comun/snd/submarino.mp3', nado: '../ra-comun/snd/nado.mp3'},
   steps: [{snd: 'nado', who: () => shark, spd: () => F ? F.speedNow() : 0, ws: .8, vol: .45}],
   usdz: 'tiburon.usdz', qlimg: 'tiburon-ql.jpg',
+  findNear: 10,
   sizes: {'Pequeño': SMALL, 'Mediano': .4, 'Tamaño real': 1},
   sizeMsg: {'Pequeño': '🦈 Pequeño, para que quepa en la casa.', 'Mediano': '🦈 Mediano: casi 5 metros.'},
   realText: '😮 ¡Tamaño real: 12 metros, como un autobús! Mejor míralo en el patio o en un parque.',
   viewDist: 3, viewH: 1, shadowSpan: 2, groundColor: 0x2c5a6e, zoneR: 2.5,
-  buttons: [{id: 'plancton', label: '🦐 Plancton'}, {id: 'peces', label: '🐟 Pececitos'}, {id: 'contigo', label: '🤿 A tu lado'}, {id: 'mar', label: '🌊 Mar profundo'}],
+  buttons: [{id: 'encima', label: '⬆️ Por encima'}, {id: 'plancton', label: '🦐 Plancton'}, {id: 'peces', label: '🐟 Pececitos'}, {id: 'contigo', label: '🤿 A tu lado'}, {id: 'mar', label: '🌊 Mar profundo'}],
   commands: [
+    ['over', ['encima', 'por encima', 'arriba', 'over', 'overhead']],
     ['food', ['plancton', 'comida', 'come', 'plankton', 'food']],
     ['fish', ['peces', 'pececitos', 'remoras', 'rémoras', 'fish']],
     ['beside', ['lado', 'conmigo', 'contigo', 'beside', 'with me']],
     ['deep', ['mar', 'profundo', 'sea', 'deep']],
   ],
-  help: '<b>Dile al tiburón ballena</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>🦐 <b>plancton</b> / plankton · 🐟 <b>peces</b> / fish · 🤿 <b>a mi lado</b> / beside<br>🌊 <b>mar profundo</b> / deep sea<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. 📏 cambia el tamaño: ¡prueba el tamaño real en el patio!</small>',
+  help: '<b>Dile al tiburón ballena</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>🦐 <b>plancton</b> / plankton · 🐟 <b>peces</b> / fish · 🤿 <b>a mi lado</b> / beside<br>🌊 <b>mar profundo</b> / deep sea · ⬆️ <b>encima</b> / over<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. 📏 cambia el tamaño: ¡prueba el tamaño real en el patio!</small>',
   onPlace, onButton, onFreeTap, command, update,
 });
 ra.cfg.ready = Promise.all([ra.load('tiburon.glb').then(g => { sharkG = g }), ra.load('pez.glb').then(g => { fishG = g })]);
@@ -43,7 +45,7 @@ function onPlace(p, yaw) {
   shark.custom = dt => { F.update(dt); if (!shark.eating) shark.to('Nadar', .6, Math.max(.6, Math.min(1.6, F.speedNow() / 1.2))) };
   S = sea(ra, {radius: H(2.2), height: H(2.4), bubbleSize: .014}); S.center(p);
   fish = school(ra, fishG, 6, 1.2);
-  ra.play('mar', .35); shark.free = true;
+  ra.play('mar', .55); shark.free = true;
   say('🦈 ¡Un tiburón ballena! Es el pez más grande del mundo, pero es tranquilo y no ataca a las personas. Come cosas diminutas: ¡plancton!');
 }
 const free = () => { busy = ra.busy = false };
@@ -97,12 +99,21 @@ function update(dt) {
   if (busy || !shark.free || F.moving()) return;
   F.to(F.randomPoint(.35, .9, 2.2), null, {speed: rnd(1, 1.5)});   // sharks never stop: he keeps cruising around the play zone
 }
+// ---------- real size, swimming right over the child's head ----------
+function overhead() {
+  if (busy) { say('🐋 Espera, está ocupada…'); return }
+  busy = ra.busy = true; if (ra.k < .99) ra.setScale(1);
+  say('⬆️ ¡Mira hacia arriba! El tiburón ballena de tamaño real va a pasar por encima de ti: ¡12 metros, como un autobús!');
+  passOver(ra, shark, F, {h: 3, far: 25, speed: 2.0, done: () => { free(); F.to(F.pos(), null, {speed: .5}) } });
+}
 function onButton(id) {
+  if (id === 'encima') return overhead();
   if (id === 'mar') return deepSea(); if (id === 'peces') return fishBtn();
   if (busy) { say('🦈 Espera, está ocupado…'); return }
   if (id === 'plancton') plankton(); else if (id === 'contigo') beside();
 }
 function command(c) {
+  if (c === 'over') return overhead();
   if (c === 'deep') return deepSea(); if (c === 'fish') return fishBtn();
   if (busy && c !== 'stay') { say('🦈 ¡Está ocupado! Espera un momento.'); return }
   switch (c) {

@@ -1,5 +1,5 @@
 // Oso polar en realidad aumentada: pescado, se para en dos patas, rueda en la nieve, el osezno mama a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278800';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797279042';
 import {snoutOf, teatsOnBody, latch, milk} from '../ra-comun/leche.js?v=5';
 
 let mom = null, cub = null, momG = null, cubG = null, fishG = null, busy = false, fish = null, snow = null;
@@ -14,7 +14,7 @@ const ra = new RA({
   steps: [{snd: 'pasos', who: () => mom, vol: .5}, {snd: 'pasos2', who: () => cub, vol: .25}],
   usdz: 'oso.usdz', qlimg: 'oso-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.5},
-  realText: "🐻‍❄️ She's almost 2 meters (6.5 feet) long! Standing on two legs she's taller than a door.",
+  realText: "🐻‍❄️ Real size: she is two and a half meters long! Standing on two legs she reaches almost 3 meters: taller than a door.",
   viewDist: 5, viewH: 1.4, shadowSpan: 1.1, groundColor: 0xe8eef2,
   buttons: [
     {id: 'pez', label: "🐟 Fish"}, {id: 'parada', label: "🐻 Stand up"}, {id: 'rodar', label: "❄️ Roll"},
@@ -34,6 +34,8 @@ ra.cfg.ready = Promise.all([ra.load('oso.glb').then(g => { momG = g }), ra.load(
 
 function onPlace(p, yaw) {
   mom = ra.creature(momG, {walkSpeed: .7, run: 'Trote', runSpeed: 2.2, turn: 1.8, accel: 1.5, wander: 2.5, nose: 1.0, rad: .45});
+  mom.obj.scale.setScalar(1.15);   // a big adult: 2.5 m long, almost 3 m tall when she stands up
+  mom.obj.traverse(q => { if (q.isMesh) { const m = q.material; m.roughness = 1; m.metalness = 0; if ('sheen' in m) { m.sheen = .6; m.sheenRoughness = .8; m.sheenColor = new THREE.Color(0xfff6e6) } } });   // soft fur look
   mom.pos.copy(p); mom.yaw = yaw; mom.home = p.clone(); ra.world.add(mom.obj); mom.to('Quieta', 0);
   cub = ra.creature(cubG, {walkSpeed: .35, run: 'Trote', runSpeed: 1.1, turn: 3, accel: 2, wander: 1, nose: .3, rad: .18,
     onIdle: c => { c.act('Juego', 1.4, () => cubBeside()) }});
@@ -58,7 +60,7 @@ function dropFish(p) {
 }
 // ---------- stand up, roll, nurse ----------
 function standUp() { if (busy) return; busy = ra.busy = true; mom.act('Parada', 5, () => { free(); rest(mom) }, [[1.0, () => ra.play('huff', .7)]], .5);
-  say("🐻 She stands on two legs to look and sniff far away! Like this she's taller than a person.") }
+  say("🐻 She stands on two legs to look and smell far away! Look how tall: almost 3 meters, taller than a door!") }
 function snowPatch(p) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64);
   gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.7, 'rgba(240,246,252,.8)'); gr.addColorStop(1, 'rgba(240,246,252,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);

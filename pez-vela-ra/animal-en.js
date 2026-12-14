@@ -1,8 +1,8 @@
 // Pez vela en realidad aumentada: uno de los peces más rápidos del mundo nada por el aire de tu cuarto como en el mar.
 // Levanta su vela enorme, nada a toda velocidad y caza sardinas: las rodea con la vela alzada y las golpea con su pico.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278800';
-import {flyer} from '../ra-comun/vuelo.js?v=1797278800';
-import {sea, school} from '../ra-comun/mar.js?v=1797278800';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797279042';
+import {flyer} from '../ra-comun/vuelo.js?v=1797279042';
+import {sea, school} from '../ra-comun/mar.js?v=1797279042';
 
 let fish = null, fishG = null, sardG = null, busy = false, F = null, S = null, ball = null, deep = false, glow = 0, mats = [], sail = 0;
 const say = t => ra.msg(t);
@@ -13,7 +13,7 @@ const ra = new RA({
   emoji: '🐟', title: "Sailfish", theName: "the sailfish",
   intro: "Turn your room or yard into the sea: the sailfish, one of the fastest fish in the world, swims through the air. Watch it raise its sail, race and hunt sardines.",
   placeText: "Ready! Tap the floor where you want the sailfish to appear",
-  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3', nado: '../ra-comun/snd/nado.mp3'},
+  sounds: {mar: '../ra-comun/snd/submarino.mp3', chorro: 'splash.mp3', nado: '../ra-comun/snd/nado.mp3'},
   steps: [{snd: 'nado', who: () => fish, spd: () => F ? F.speedNow() : 0, ws: .8, vol: .5}],
   usdz: 'pez_vela.usdz', qlimg: 'pez_vela-ql.jpg',
   sizes: {"Medium": SMALL, "Real size": 1},
@@ -43,7 +43,7 @@ function onPlace(p, yaw) {
   F = flyer(ra, fish, {speed: 1.4, accel: 1.2, turn: 1.6, minY: H(.2), near: .4, bank: .6, pitch: .4});
   fish.custom = dt => { F.update(dt); swimClip() };
   S = sea(ra, {radius: H(2), height: H(2.4), bubbleSize: .014}); S.center(p);
-  ra.play('mar', .35); fish.free = true;
+  ra.play('mar', .55); fish.free = true;
   say("🐟 A sailfish! The fin on its back is so big it looks like the sail of a boat. And its long bill is like a sword.");
 }
 const free = () => { busy = ra.busy = false; fish.clip = null };

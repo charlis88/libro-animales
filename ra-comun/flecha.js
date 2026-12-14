@@ -25,7 +25,7 @@ export function finder(getCam, getPos, o = {}) {
     const W = innerWidth, H = innerHeight, on = q => q.z < 1 && Math.abs(q.x) < .92 && Math.abs(q.y) < .88;
     const m = c.clone(); m.y += top * .5;   // middle of the body, camera space
     const inView = c.z < 0 && (on(v) || on(m.clone().applyMatrix4(cam.projectionMatrix)) || on(c.clone().applyMatrix4(cam.projectionMatrix)));
-    if (inView && dist < far) return hide();
+    if ((inView && dist < far) || (o.near && dist < o.near())) return hide();   // big animals: you are right next to / under it
     let x, y, ang;
     if (inView) {   // visible but far: little arrow above it, pointing down, bouncing
       x = (v.x + 1) / 2 * W; y = (1 - v.y) / 2 * H - 46 - Math.abs(Math.sin(t * 4)) * 12; ang = 90; arrow.style.scale = 1;

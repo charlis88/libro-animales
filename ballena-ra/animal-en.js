@@ -1,8 +1,8 @@
 // Ballena azul y su cría en realidad aumentada: el animal más grande que ha existido nada por el aire como en el mar.
 // La cría nada siempre a su lado y mama junto a su barriga; la mamá canta, sopla agua y come kril.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797278800';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797278800';
-import {sea} from '../ra-comun/mar.js?v=1797278800';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797279042';
+import {flyer, rings, passOver} from '../ra-comun/vuelo.js?v=1797279042';
+import {sea} from '../ra-comun/mar.js?v=1797279042';
 import {snoutOf} from '../ra-comun/leche.js?v=5';
 
 let mom = null, momG = null, calf = null, calfG = null, busy = false, F = null, FC = null, S = null, R = null, deep = false, nursing = false, chub = 1, spray = null, krill = null;
@@ -14,22 +14,24 @@ const ra = new RA({
   emoji: '🐋', title: "Blue whale", theName: "the blue whale",
   intro: "The blue whale is the biggest animal that has ever lived. Put her and her calf swimming through the air of your room or yard: the calf drinks milk, mom sings, blows water and eats krill.",
   placeText: "Ready! Tap the floor where you want the whales to appear",
-  sounds: {mar: 'mar.mp3', canto: 'song.mp3', cria: 'calf.mp3', soplido: 'soplido.mp3', nado: '../ra-comun/snd/nado.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  sounds: {mar: '../ra-comun/snd/submarino.mp3', canto: 'song.mp3', cria: 'calf.mp3', soplido: 'soplido.mp3', nado: '../ra-comun/snd/nado.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
   steps: [{snd: 'nado', who: () => mom, spd: () => F ? F.speedNow() : 0, ws: 1.2, vol: .5}],
   usdz: 'ballena.usdz', qlimg: 'ballena-ql.jpg',
+  findNear: 20,
   sizes: {"Small": SMALL, "Medium": .2, "Real size": 1},
   sizeMsg: {"Small": "🐋 Small, so it fits in the house.", "Medium": "🐋 Medium: 5 meters (16 feet). And it's still small!"},
   realText: "😮 Real size: 25 meters (82 feet), longer than 2 buses! See her in a park or a big field.",
   viewDist: 3, viewH: 1, shadowSpan: 3, groundColor: 0x2c5a6e, zoneR: 2.5,
-  buttons: [{id: 'mamar', label: "🍼 Nurse"}, {id: 'canto', label: "🎵 Song"}, {id: 'soplar', label: "💨 Blow"}, {id: 'kril', label: "🦐 Krill"}, {id: 'mar', label: "🌊 Deep sea"}],
+  buttons: [{id: 'encima', label: "⬆️ Overhead"}, {id: 'mamar', label: "🍼 Nurse"}, {id: 'canto', label: "🎵 Song"}, {id: 'soplar', label: "💨 Breathe"}, {id: 'kril', label: "🦐 Krill"}, {id: 'mar', label: "🌊 Deep sea"}],
   commands: [
     ['milk', ['mamar', 'leche', 'mama', 'bebe', 'milk', 'nurse']],
     ['sing', ['canta', 'canto', 'sing', 'song']],
-    ['blow', ['sopla', 'soplar', 'agua', 'blow', 'spout']],
+    ['blow', ['sopla', 'soplar', 'respira', 'agua', 'blow', 'spout', 'breathe']],
+    ['over', ['encima', 'por encima', 'arriba', 'over', 'overhead']],
     ['food', ['kril', 'krill', 'comida', 'food']],
     ['deep', ['mar', 'profundo', 'sea', 'deep']],
   ],
-  help: "<b>Tell the whale</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieta · 🌿 <b>free</b> / libre<br>🍼 <b>milk</b> / leche · 🎵 <b>sing</b> / canta · 💨 <b>blow</b> / sopla<br>🦐 <b>krill</b> / kril · 🌊 <b>deep sea</b> / mar profundo<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. 📏 changes the size: try the real size in a park!</small>",
+  help: "<b>Tell the whale</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieta · 🌿 <b>free</b> / libre<br>🍼 <b>milk</b> / leche · 🎵 <b>sing</b> / canta · 💨 <b>breathe</b> / respira<br>🦐 <b>krill</b> / kril · 🌊 <b>deep sea</b> / mar profundo · ⬆️ <b>over</b> / encima<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. 📏 changes the size: try the real size in a park!</small>",
   onPlace, onButton, onFreeTap, command, update,
 });
 ra.cfg.ready = Promise.all([ra.load('ballena.glb').then(g => { momG = g }), ra.load('ballena_cria.glb').then(g => { calfG = g })]);
@@ -52,7 +54,7 @@ function onPlace(p, yaw) {
     if (FC.speedNow() < .3 && !nursing) calf.yaw += (((mom.yaw - calf.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, dt);
     calf.to(nursing ? 'Mamar' : 'Nadar', .6) };
   S = sea(ra, {radius: H(2.4), height: H(2.6), bubbleSize: .014}); S.center(p); R = rings(ra, 0x9fe8ff);
-  ra.play('mar', .35); mom.free = true;
+  ra.play('mar', .55); mom.free = true;
   say("🐋 The blue whale and her calf! It's the biggest animal that has ever lived, bigger than the dinosaurs! Her calf always swims beside her.");
 }
 const free = () => { busy = ra.busy = false };
@@ -77,11 +79,17 @@ function sing() {
   say("🎵 Listen to her song! It's the loudest animal in the world: other whales can hear it hundreds of kilometers (miles) away.");
 }
 // ---------- spout: blows a tall column of mist from the blowhole on top of the head ----------
+let DOT = null;
+function dotTex() {   // soft round droplet, so the spout looks like mist and not squares
+  if (DOT) return DOT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return DOT = new THREE.CanvasTexture(c);
+}
 function blow() {
-  ra.play('soplido', 1); const b = mom.local(0, mom.yOff + 3.6, 6.5); const N = 260, pos = new Float32Array(N * 3), v = [];
+  ra.play('soplido', 1); const b = mom.local(0, mom.yOff + 3.6, 6.5); const N = 420, pos = new Float32Array(N * 3), v = [];
   for (let i = 0; i < N; i++) { pos.set([b.x, b.y, b.z], i * 3); v.push(new THREE.Vector3(rnd(-.6, .6), rnd(7, 11), rnd(-.6, .6))) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({color: 0xf2f8ff, size: .5 * ra.k, transparent: true, opacity: .75, depthWrite: false})); m.frustumCulled = false; m.userData = {t: 0, v, b, blow: true}; ra.world.add(m); (spray ||= []).push(m);
+  const m = new THREE.Points(g, new THREE.PointsMaterial({color: 0xf2f8ff, map: dotTex(), size: 1.1 * ra.k, transparent: true, opacity: .8, depthWrite: false})); m.frustumCulled = false; m.userData = {t: 0, v, b, blow: true}; ra.world.add(m); (spray ||= []).push(m);
   say("💨 Whoosh! She comes up to breathe through the hole on her head and blows a spout 9 meters (30 feet) high. It's her \"nose\"!");
 }
 function sprayStep(dt) {
@@ -117,13 +125,22 @@ function update(dt) {
   if (busy || !mom.free || F.moving()) return;
   F.to(F.randomPoint(.4, .9, 2.2), null, {speed: rnd(1.8, 2.4)});   // keeps cruising around with the calf at her side
 }
+// ---------- real size, swimming right over the child's head ----------
+function overhead() {
+  if (busy) { say("🐋 Wait, she's busy…"); return }
+  busy = ra.busy = true; if (ra.k < .99) ra.setScale(1);
+  say("⬆️ Look up! The real-size blue whale is going to swim right over you: 25 meters, longer than 2 buses!");
+  passOver(ra, mom, F, {h: 4, far: 40, speed: 2.6, done: () => { free(); F.to(F.pos(), null, {speed: .5}) } });
+      if (calf) { const c0 = mom.local(SIDE.x, 0, SIDE.z); calf.pos.copy(c0); calf.yOff = mom.yOff + 1.5 + SIDE.y; calf.yaw = mom.yaw }
+}
 function onButton(id) {
+  if (id === 'encima') return overhead();
   if (id === 'mar') return deepSea(); if (id === 'canto') return sing(); if (id === 'soplar') return blow();
   if (busy) { say("🐋 Wait, she's busy…"); return }
   if (id === 'mamar') nurse(); else if (id === 'kril') eatKrill();
 }
 function command(c) {
-  if (c === 'deep') return deepSea(); if (c === 'sing' || c === 'speak') return sing(); if (c === 'blow') return blow();
+  if (c === 'deep') return deepSea(); if (c === 'sing' || c === 'speak') return sing(); if (c === 'blow') return blow(); if (c === 'over') return overhead();
   if (busy && c !== 'stay') { say("🐋 She's busy! Wait a moment."); return }
   switch (c) {
     case 'come': { busy = ra.busy = true; const cp = ra.camFloorPos(); const d = mom.pos.clone().sub(cp).setY(0).normalize(); const t = cp.clone().addScaledVector(d, H(2.2)); t.y = mom.yOff;

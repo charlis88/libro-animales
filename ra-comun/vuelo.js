@@ -63,3 +63,22 @@ export function rings(ra, color = 0x9fe8ff) {
   };
   return R;
 }
+
+// Big swimmers at real size: glide straight over the child's head so they can stand underneath and feel the size.
+// h = height of the body's bottom above the floor (metres); far = how far ahead it starts / behind it ends (metres).
+export function passOver(ra, c, F, o = {}) {
+  const k = ra.k || 1, h = (o.h ?? 3) / k, far = (o.far ?? 25) / k, sp = (o.speed ?? 2.2) / k;
+  const cp = ra.camFloorPos(), d = new THREE.Vector3(); ra.camera.getWorldDirection(d);
+  const q = ra.world.getWorldQuaternion(new THREE.Quaternion()).invert(); d.applyQuaternion(q).setY(0); if (d.lengthSq() < 1e-6) d.set(0, 0, 1); d.normalize();
+  const side = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar((o.side ?? 0) / k);
+  const a = cp.clone().addScaledVector(d, far).add(side), b = cp.clone().addScaledVector(d, -far).add(side);
+  const old = c.custom; F.stop(); c.pos.set(a.x, c.pos.y, a.z); c.yOff = h; c.yaw = Math.atan2(b.x - a.x, b.z - a.z); c.obj.rotation.x = 0; c.obj.rotation.z = 0;
+  let s = 0; const L = a.distanceTo(b);
+  c.custom = dt => {
+    s = Math.min(L, s + sp * dt); const t = s / L; c.pos.set(a.x + (b.x - a.x) * t, c.pos.y, a.z + (b.z - a.z) * t);
+    c.yOff = h + Math.sin(s * .25) * .15 / k; F.vel.set((b.x - a.x) / L * sp, 0, (b.z - a.z) / L * sp);
+    o.each && o.each(t);
+    if (s >= L) { c.custom = old; F.vel.multiplyScalar(.5); o.done && o.done() }
+  };
+  return {stop() { c.custom = old }};
+}
