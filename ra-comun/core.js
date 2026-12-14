@@ -6,6 +6,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
 import {liveLang} from './idioma.js';
+import {finder} from './flecha.js?v=2';
 const PAGE_LANG = 'es';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -393,6 +394,9 @@ export class RA {
     this.cfg.update && this.cfg.update(dt);
     for (const c of this.creatures) c.update(dt);
     for (const f of this.tickers) f(dt);
+    if (!this.find && this.cfg.finder !== false) this.find = finder(() => this.camera, () => { const a = this.cfg.findWho ? this.cfg.findWho() : this.creatures[0];
+      return a && a.obj ? a.obj.getWorldPosition(this._fp || (this._fp = new THREE.Vector3())) : null }, {emoji: this.cfg.emoji, top: () => (this.cfg.viewH || 1) * this.k});   // arrow to the animal when it is out of view
+    if (this.find) this.find(dt);
     this.stepSounds();
     if ((this.occT -= dt) < 0) { this.occT = 1; occlude(this.world) }   // new props/animals get furniture occlusion too
     const a = this.creatures[0]; if (a) { a.obj.getWorldPosition(this.sun.target.position); this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(3, 6, 2).multiplyScalar(Math.max(1, this.k * (this.cfg.shadowSpan || 1)))) }

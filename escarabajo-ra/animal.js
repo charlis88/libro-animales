@@ -1,6 +1,6 @@
 // Escarabajo pelotero en realidad aumentada: rueda su bola de estiércol (patas de atrás, de reversa) hacia donde tocas,
 // modo noche: se sube a la bola, "baila" mirando la Vía Láctea y rueda en línea recta; bola gigante para ver su fuerza.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797277601';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797277924';
 import {palmMode} from '../ra-comun/palma.js';
 
 let bug = null, bugG = null, ball = null, busy = false, push = null, night = null, onBall = false;
