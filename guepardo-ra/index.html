@@ -22,6 +22,7 @@ canvas{display:block}
 #exit{position:absolute;left:12px;top:64px;padding:8px 12px;font-size:14px}
 #bLang{position:absolute;right:66px;top:66px;padding:8px 10px;font-size:16px}
 #bHelp{position:absolute;right:12px;top:118px;padding:8px 12px;font-size:14px}
+#bVoz{position:absolute;right:12px;top:170px;padding:8px 11px;font-size:16px}
 #bZone{position:absolute;left:12px;top:118px;padding:8px 12px;font-size:14px}
 #guide{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:86%}
 #gIcon{font-size:64px;animation:sway 1.6s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
@@ -57,6 +58,7 @@ canvas{display:block}
   <div id="guide" class="hide"><div id="gIcon">📱</div><div id="gText"></div></div>
   <div id="help" class="hide"></div>
   <button class="b" id="bLang">🇪🇸</button>
+  <button class="b" id="bVoz">🔊</button>
   <button class="b" id="bHelp">🗣️ Órdenes</button>
   <button class="b" id="bZone">📐 Zona de juego</button>
   <div id="bar">
@@ -72,12 +74,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 import {liveLang} from '../ra-comun/idioma.js';
+import {narrator} from '../ra-comun/voz.js?v=1';
 import {finder} from '../ra-comun/flecha.js?v=3';
 import {Hands} from '../ra-comun/mano.js?v=1797277601';
 const PAGE_LANG='es';
 
 const $=id=>document.getElementById(id);
-const msg=t=>{$('msg').textContent=t};
+let VOZ=null;const msg=t=>{$('msg').textContent=t;if(t&&VOZ)VOZ.say(LL?LL.tr(t):t)};
 const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Claude/.test(navigator.userAgent);
 
 // ---------- renderer / scene ----------
@@ -403,7 +406,7 @@ function startVoice(){
   const mk=()=>{rec=new SR();rec.lang=lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;
     let lastFire=0;
     rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
-        for(let j=0;j<r.length;j++){const c=findCmd(r[j].transcript);if(c){const now=performance.now();if(now-lastFire>1500){lastFire=now;
+        for(let j=0;j<r.length;j++){const c=window.__narrating?null:findCmd(r[j].transcript);if(c){const now=performance.now();if(now-lastFire>1500){lastFire=now;
           $('mic').classList.add('hot');setTimeout(()=>$('mic').classList.remove('hot'),500);command(c)}return}}}};
     rec.onerror=e=>{if(!['no-speech','aborted'].includes(e.error)){recOn=false;voiceFallback=true;if(!analyser)startMic()}};
     rec.onend=()=>{if(recOn)setTimeout(()=>{try{mk()}catch(e){}},250)};
@@ -422,7 +425,7 @@ async function startMic(){
 function micTick(dt){
   if(!analyser)return;analyser.getFloatTimeDomainData(micBuf);let s=0;for(let i=0;i<micBuf.length;i++)s+=micBuf[i]*micBuf[i];
   const rms=Math.sqrt(s/micBuf.length);
-  const playing=!SND.purr.paused;                      // ignore our own purr
+  const playing=window.__narrating||!SND.purr.paused;                      // ignore our own purr
   const thr=Math.max(playing?0.12:0.06,base*4);
   if(rms<thr)base=base*0.98+rms*0.02;
   $('mic').style.transform=`scale(${1+Math.min(.6,rms*6)})`;
@@ -583,8 +586,9 @@ setLang(lang);$('bLang').onclick=()=>setLang(lang.startsWith('en')?'es-US':'en-U
 $('help').innerHTML='<b>Dile a la guepardo</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🪑 <b>siéntate</b> / sit<br>😌 <b>échate</b> / down · 🦘 <b>salta</b> / jump · 💨 <b>corre</b> / run<br>🦌 <b>persíguela</b> / chase · 🔊 <b>habla</b> / speak · 🍖 <b>a comer</b> / eat<br>🌿 <b>libre</b> / free (anda sola)<br>✋ Botón <b>Caricias</b>: mete tu mano delante de la cámara y acaríciale la cabeza.<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha.</small>';
 $('bZone').onclick=zoneButton;
 $('bHelp').onclick=()=>$('help').classList.toggle('hide');$('help').onclick=()=>$('help').classList.add('hide');
-$('bAR').onclick=startAR;
-$('b3D').onclick=start3D;
+VOZ=narrator(()=>lang);{const vb=$('bVoz'),vs=()=>{vb.textContent=VOZ.on?'🔊':'🔇'};vs();vb.onclick=()=>{VOZ.toggle();vs();if(VOZ.on)VOZ.say(lang.startsWith('en')?'Narrator voice on.':'Voz encendida.')}}
+$('bAR').onclick=()=>{VOZ.unlock();startAR()};
+$('b3D').onclick=()=>{VOZ.unlock();start3D()};
 $('bFood').onclick=()=>{if(petOn)stopPet(false);dropFood()};$('bGaz').onclick=()=>{if(petOn)stopPet(false);dropGazelle()};$('bPet').onclick=startPet;$('bCall').onclick=()=>command('come');
 $('exit').onclick=()=>{if(eight){XR8.stop();location.reload()}else renderer.xr.getSession()?.end()};
 window.__dbg={get camera(){return camera},startPet,petStep,get hands(){return hands},zoneButton,get ZONE(){return ZONE},THREE,WALLS,OCC,start8W,command,onFloorTap,findCmd,view(x,y,z,tx,ty,tz){camera.position.set(x,y,z);if(controls){controls.target.set(tx,ty,tz);controls.update()}},C,G,get cheetah(){return cheetah},get gazelle(){return gazelle},callCheetah,dropFood,dropGazelle,camera,world};

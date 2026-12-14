@@ -1,5 +1,5 @@
 // Canguro rojo en realidad aumentada: saltos, cría que sale y entra a la bolsa y mama, pasto, descanso.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797279196';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797279397';
 
 let mom = null, joey = null, momG, joeyG, grass = null, busy = false, joeyTick = null, inPouch = false, xray = null;
 const POUCH_OFF = new THREE.Vector3(0, -.173, .152), JOEY_S = .72;

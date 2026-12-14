@@ -5,8 +5,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797279196';
-import {finder} from './flecha.js?v=1797279196';
+import {liveLang} from './idioma.js?v=1797279397';
+import {narrator} from './voz.js?v=1797279397';
+import {finder} from './flecha.js?v=1797279397';
 const PAGE_LANG = 'es';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -78,13 +79,13 @@ export class RA {
   <button class="b hide" id="bZone">📐 Zona de juego</button>
   <div id="guide" class="hide"><div id="gIcon">📱</div><div id="gText"></div></div>
   <div id="help" class="hide"></div>
-  <button class="b" id="bLang">🇪🇸</button><button class="b" id="bHelp">🗣️ Órdenes</button>
+  <button class="b" id="bLang">🇪🇸</button><button class="b" id="bVoz">🔊</button><button class="b" id="bHelp">🗣️ Órdenes</button>
   <div id="bar">${(c.buttons || []).map(b => `<button class="b" id="btn_${b.id}">${b.label}</button>`).join('')}</div>
 </div>`);
     { const a = document.getElementById('pageLang'); fetch(a.getAttribute('href') + 'index.html', {method: 'HEAD'}).then(r => { if (r.ok) a.classList.remove('hide') }).catch(() => {}) }   // other-language page, only if it exists
     $('help').innerHTML = c.help;
   }
-  msg(t) { $('msg').textContent = t || '' }
+  msg(t) { $('msg').textContent = t || ''; if (t && this.voz) this.voz.say(this.L ? this.L.tr(t) : t) }   // the narrator reads it (translated text when the screen is in the other language)
   guide(icon, text, tap) { if (!icon) { $('guide').classList.add('hide'); return } $('guide').classList.remove('hide'); $('gIcon').textContent = icon; $('gIcon').classList.toggle('tap', !!tap); $('gText').textContent = text }
   btn(id) { return $('btn_' + id) }
   // ---------- scene ----------
@@ -240,7 +241,7 @@ export class RA {
       const rec = this.rec = new SR(); rec.lang = this.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
       rec.onresult = e => {
         for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i];
-          for (let j = 0; j < r.length; j++) { const c = this.findCmd(r[j].transcript); if (c) { const now = performance.now(); if (now - lastFire > 1500) { lastFire = now;
+          for (let j = 0; j < r.length; j++) { const c = window.__narrating ? null : this.findCmd(r[j].transcript); if (c) { const now = performance.now(); if (now - lastFire > 1500) { lastFire = now;
             $('mic').classList.add('hot'); setTimeout(() => $('mic').classList.remove('hot'), 500); this.command(c) } return } } }
       };
       rec.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) { this.recOn = false; this.voiceFallback = true; if (!this.analyser) this.startMic() } };
@@ -263,7 +264,7 @@ export class RA {
   }
   micTick(dt) {   // sin reconocimiento de voz: un grito fuerte = "¡ven!"
     if (!this.analyser) return; this.analyser.getFloatTimeDomainData(this.micBuf); let s = 0; for (const v of this.micBuf) s += v * v;
-    const rms = Math.sqrt(s / this.micBuf.length); const ours = Object.values(this.SND).some(a => !a.paused);
+    const rms = Math.sqrt(s / this.micBuf.length); const ours = window.__narrating || Object.values(this.SND).some(a => !a.paused);
     const thr = Math.max(ours ? 0.14 : 0.06, this.micBase * 4); if (rms < thr) this.micBase = this.micBase * 0.98 + rms * 0.02;
     $('mic').style.transform = `scale(${1 + Math.min(.6, rms * 6)})`;
     this.micCool -= dt; if (rms > thr) this.micHot += dt; else this.micHot = Math.max(0, this.micHot - dt * 2);
@@ -405,7 +406,9 @@ export class RA {
     $('bMic').onclick = () => this.startMic();
     this.setLang(this.lang); $('bLang').onclick = () => this.setLang(this.lang.startsWith('en') ? 'es-US' : 'en-US');
     $('bHelp').onclick = () => $('help').classList.toggle('hide'); $('help').onclick = () => $('help').classList.add('hide');
-    $('bAR').onclick = () => this.startAR(); $('b3D').onclick = () => this.start3D();
+    this.voz = narrator(() => this.lang); const vb = $('bVoz'); const vset = () => { vb.textContent = this.voz.on ? '🔊' : '🔇' }; vset();
+    vb.onclick = () => { this.voz.toggle(); vset(); if (this.voz.on) this.voz.say(this.lang.startsWith('en') ? 'Narrator voice on.' : 'Voz encendida.') };
+    $('bAR').onclick = () => { this.voz.unlock(); this.startAR() }; $('b3D').onclick = () => { this.voz.unlock(); this.start3D() };
     $('exit').onclick = () => { if (this.eight) { XR8.stop(); location.reload() } else this.renderer.xr.getSession()?.end() };
     const sz = this.cfg.sizes;
     if (sz) { let i = 0; const names = Object.keys(sz); const lab = () => { $('bSize').textContent = '📏 ' + names[(i + 1) % names.length] };

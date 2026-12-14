@@ -1,8 +1,8 @@
 // Medusa melena de león en realidad aumentada: flota en el aire de tu cuarto como si fuera el mar,
 // con burbujas y rayos de luz; late su campana para nadar, y unos pececitos se esconden entre sus tentáculos.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797279196';
-import {flyer} from '../ra-comun/vuelo.js?v=1797279196';
-import {sea, school} from '../ra-comun/mar.js?v=1797279196';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797279397';
+import {flyer} from '../ra-comun/vuelo.js?v=1797279397';
+import {sea, school} from '../ra-comun/mar.js?v=1797279397';
 
 let jelly = null, jellyG = null, fishG = null, busy = false, F = null, S = null, fish = null, tent = null, pulse = 0, pulseRate = 1, nextT = 6, deep = false;
 const say = t => ra.msg(t);
