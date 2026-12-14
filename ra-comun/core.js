@@ -257,7 +257,7 @@ export class RA {
     if (inApp) { $('sNote').textContent = '⚠️ Copia el enlace y ábrelo en Chrome (o Safari) para usar la cámara.'; return }
     const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
     if (!ok) return this.start8W();
-    const session = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test', 'local-floor'], optionalFeatures: ['dom-overlay', 'depth-sensing', 'plane-detection'], domOverlay: {root: $('ui')},
+    const session = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test', 'local-floor'], optionalFeatures: ['dom-overlay', 'depth-sensing', 'plane-detection'].concat(this.cfg.cameraAccess ? ['camera-access'] : []), domOverlay: {root: $('ui')},
       depthSensing: {usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32']}})
       .catch(e => { $('sNote').textContent = '❌ No se pudo abrir la cámara: ' + e.message; return null });
     if (!session) return;
@@ -295,7 +295,8 @@ export class RA {
     document.body.insertBefore(cv, $('ui'));
     let last = 0; const self = this;
     XR8.XrController.configure({scale: 'absolute'});
-    XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), {
+    const extra = this.cfg.onCameraPixels && XR8.CameraPixelArray ? [XR8.CameraPixelArray.pipelineModule({luminance: false, maxDimension: 320})] : [];
+    XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), ...extra, {
       name: 'animal',
       onStart: () => { started = true; clearTimeout(tmo); const xs = XR8.Threejs.xrScene();
         for (const o of [...self.scene.children]) xs.scene.add(o);
@@ -315,6 +316,7 @@ export class RA {
         if (h && !self.placed) { const q = h.position; if (h.type !== 'FEATURE_POINT') self.sawFloor(); self.reticle.matrix.makeTranslation(q.x, q.y, q.z); self.reticle.visible = true }
         else if (!self.placed) self.reticle.visible = false;
         self.micTick(dt); self.update(dt) },
+      onProcessCpu: ({processGpuResult}) => { const c = processGpuResult && processGpuResult.camerapixelarray; if (c && c.pixels && self.cfg.onCameraPixels) self.cfg.onCameraPixels(c) },
       onCameraStatusChange: ({status}) => { if (status === 'failed') { clearTimeout(tmo); self.qlFallback('cámara') } },
       onException: () => { if (!started) { clearTimeout(tmo); self.qlFallback('error') } },
     }]);
@@ -356,6 +358,7 @@ export class RA {
       const v = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix)); this.lastTap = {t: performance.now(), p: this.placed ? this.toWorld(v).setY(0) : this.firstPoint(v)} } } }
     if (frame && this.placed && this.depthOn) this.updateDepth(frame);
     if (frame && this.placed && frame.detectedPlanes) this.updatePlanes(frame);
+    if (frame && this.cfg.onXRFrame) this.cfg.onXRFrame(frame, r);
     this.micTick(dt); this.update(dt);
     if (this.controls) { const f = this.creatures[0]; if (f && this.placed && this.follow) this.controls.target.lerp(f.obj.getWorldPosition(new THREE.Vector3()).setY((this.cfg.viewH || 1) * .5 * this.k), .05); this.controls.update() }
     r.render(this.scene, this.camera);
