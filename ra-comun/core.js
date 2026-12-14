@@ -395,14 +395,14 @@ export class Creature {
     this.mixer = new THREE.AnimationMixer(obj); this.acts = {};
     for (const cl of gltf.animations) { const a = this.mixer.clipAction(cl); if ((this.o.once || []).includes(cl.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } this.acts[cl.name] = a }
     this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0; this.cur = null; this.st = {name: 'idle', t: 0}; this.free = true; this.bones = {};
-    this.yOff = 0;
+    this.yOff = 0; this.ds = this.o.ds ?? 1;   // ds: distance scale for small animals (thresholds in metres)
   }
   bone(n) { return this.bones[n] || (this.bones[n] = this.obj.getObjectByName(n)) }
   to(name, fade = .35, ts = 1) { const a = this.acts[name]; if (!a) return; a.timeScale = ts; if (this.cur === a) return; a.reset().play(); if (this.cur) this.cur.crossFadeTo(a, fade, false); else a.fadeIn(fade); this.cur = a; this.curName = name }
   set(name, data = {}) { this.st = Object.assign({name, t: 0}, data) }
   get state() { return this.st.name }
   // walk somewhere, then call then()
-  goto(target, then, opt = {}) { this.set('goto', {target: target.clone(), then, dist: opt.dist ?? 0.3, run: !!opt.run, face: opt.face}) }
+  goto(target, then, opt = {}) { this.set('goto', {target: target.clone(), then, dist: opt.dist ?? 0.3 * this.ds, run: !!opt.run, face: opt.face}) }
   // play a clip for dur seconds with timed events, then call then()
   act(clip, dur, then, events = [], fade = .4) { this.speed = 0; this.to(clip, fade); this.set('act', {clip, dur, then, events: events.map(e => ({t: e[0], fn: e[1], done: false}))}) }
   hold(clip) { this.set('hold', {clip}) }
@@ -412,16 +412,16 @@ export class Creature {
     const d = target.clone().sub(this.pos); d.y = 0; const L = d.length();
     const dir = L > .05 ? d.divideScalar(L) : this.fwd();
     const stand = target.clone().addScaledVector(dir, -reach); stand.y = 0;
-    if (this.pos.distanceTo(stand) < .25) this.turnTo(target, then); else this.goto(stand, () => this.turnTo(target, then), {dist: .2, run: opt.run})
+    if (this.pos.distanceTo(stand) < .25 * this.ds) this.turnTo(target, then); else this.goto(stand, () => this.turnTo(target, then), {dist: .2 * this.ds, run: opt.run})
   }
   idle() { this.set('idle') }
   face(target, dt, k = 3) { this.yaw += wrap(angTo(this.pos, target) - this.yaw) * Math.min(1, dt * k) }
   moveToward(target, maxSpeed, dt) {
     const want = angTo(this.pos, target); const dy = wrap(want - this.yaw); const o = this.o;
-    const dist = this.pos.distanceTo(target); const tr = o.turn * (dist < 1.2 ? 1 + 2 * (1.2 - dist) : 1);
+    const dist = this.pos.distanceTo(target); const ds = this.ds, tr = o.turn * (dist < 1.2 * ds ? 1 + 2 * (1.2 - dist / ds) : 1);
     this.yaw += Math.max(-tr * dt, Math.min(tr * dt, dy));
     let desired = Math.abs(dy) > 1.2 ? Math.min(maxSpeed, o.walkSpeed * .45) : Math.abs(dy) > .5 ? Math.min(maxSpeed, o.walkSpeed * .8) : maxSpeed;
-    desired = Math.min(desired, dist * 1.2 + .06);
+    desired = Math.min(desired, dist * 1.2 + .06 * ds);
     this.speed += Math.max(-o.accel * dt * 2, Math.min(o.accel * dt, desired - this.speed));
     this.ra.stepMove(this, Math.sin(this.yaw) * this.speed * dt, Math.cos(this.yaw) * this.speed * dt); return dist
   }
@@ -454,7 +454,7 @@ export class Creature {
         if (st.t >= st.dur) { const f = st.then; this.set('idle'); f ? f() : null }
         break;
       case 'follow': { const tgt = st.get(); if (!tgt) { this.idle(); break } const d = this.pos.distanceTo(tgt);
-        if (d > (st.near || .8)) { this.moveToward(tgt, d > 1.2 ? (o.run ? o.runSpeed * 1.25 : o.walkSpeed * 1.5) : o.walkSpeed, dt); this.gait() } else this.brake(o.idle, dt); break }
+        if (d > (st.near || .8 * this.ds)) { this.moveToward(tgt, d > 1.2 * this.ds ? (o.run ? o.runSpeed * 1.25 : o.walkSpeed * 1.5) : o.walkSpeed, dt); this.gait() } else this.brake(o.idle, dt); break }
     }
     if (this.custom) this.custom(dt);
     this.obj.position.set(this.pos.x, this.pos.y + this.yOff, this.pos.z); this.obj.rotation.y = this.yaw;
