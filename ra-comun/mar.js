@@ -1,6 +1,7 @@
 // Underwater feel for sea animals floating in the room: rising bubbles, swaying light rays from above,
 // an optional deep-blue "sea" dome, and a small school of fish that swims around a point.
-import {THREE, rnd} from './core.js';
+import * as THREE from 'three';
+const rnd = (a, b) => a + Math.random() * (b - a);
 
 function bubbleTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');

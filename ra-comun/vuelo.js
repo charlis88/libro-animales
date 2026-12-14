@@ -1,6 +1,7 @@
 // Free 3D flight for small flyers/swimmers (hummingbird, bat, moth, jellyfish, fish…).
 // The creature's height is c.yOff (world-local units). The page calls F.update(dt) from c.custom.
-import {THREE, rnd} from './core.js';
+import * as THREE from 'three';
+const rnd = (a, b) => a + Math.random() * (b - a);
 const wrap = a => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 
 export function flyer(ra, c, o = {}) {
