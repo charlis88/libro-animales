@@ -1,8 +1,8 @@
 // Ballena azul y su cría en realidad aumentada: el animal más grande que ha existido nada por el aire como en el mar.
 // La cría nada siempre a su lado y mama junto a su barriga; la mamá canta, sopla agua y come kril.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797270198';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797270198';
-import {sea} from '../ra-comun/mar.js?v=1797270198';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797275176';
+import {flyer, rings} from '../ra-comun/vuelo.js?v=1797275176';
+import {sea} from '../ra-comun/mar.js?v=1797275176';
 
 let mom = null, momG = null, calf = null, calfG = null, busy = false, F = null, FC = null, S = null, R = null, deep = false, nursing = false, chub = 1, spray = null, krill = null;
 const say = t => ra.msg(t);

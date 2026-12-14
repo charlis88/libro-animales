@@ -1,5 +1,5 @@
 // Cocodrilo de agua salada en realidad aumentada: boca abierta al sol, atrapa el pez, lleva una cría en la boca, bramido.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797270198';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797275176';
 
 let mom = null, momG = null, babyG = null, fishG = null, busy = false, fish = null, babies = [];
 const say = t => ra.msg(t);

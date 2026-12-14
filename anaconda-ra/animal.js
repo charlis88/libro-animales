@@ -1,9 +1,12 @@
 // Anaconda verde en realidad aumentada: se enrosca, saca la lengua para "oler", ataca y se traga un pez entero, repta.
-import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797270198';
+import {snakeBody} from '../ra-comun/serpiente.js';
+import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797275176';
 
-let snake = null, snakeG = null, fishG = null, busy = false, fish = null, tongue = null, coiled = false, flickT = 3;
+let snake = null, snakeG = null, headG = null, skin = null, B = null, fishG = null, busy = false, fish = null, tongue = null, coiled = false, flickT = 3;
 const say = t => ra.msg(t);
-const STRIKE = 2.6;   // head tip ahead of the root at the end of the strike (m)
+const HEAD_ROT = 0;   // turns the head model so its snout points +z
+const STRIKE = .75;   // how far the head shoots forward in the strike (m)
+const HEAD_LEN = .2;   // head length (m), real 5 m anaconda
 
 const ra = new RA({
   emoji: '🐍', title: 'Anaconda de tamaño real', theName: 'a la anaconda',
@@ -27,7 +30,8 @@ const ra = new RA({
   help: '<b>Dile a la anaconda</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🌿 <b>libre</b> / free<br>🌀 <b>enróscate</b> / coil · 🐟 <b>pez</b> / fish · 👅 <b>lengua</b> / tongue<br>🐍 <b>repta</b> / crawl · 🔊 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🐟 eliges dónde poner el pez: toca el botón y luego el piso.</small>',
   onPlace, onButton, onTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('anaconda.glb').then(g => { snakeG = g }), ra.load('pez.glb').then(g => { fishG = g })]);
+ra.cfg.ready = Promise.all([ra.load('anaconda.glb').then(g => { snakeG = g }), ra.load('cabeza.glb').then(g => { headG = g }), ra.load('pez.glb').then(g => { fishG = g }),
+  new THREE.TextureLoader().loadAsync('piel.jpg').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; skin = t })]);
 
 function makeTongue() {   // forked tongue, flicked by scaling it in and out
   const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({color: 0x2a1418, roughness: .5});
@@ -36,9 +40,13 @@ function makeTongue() {   // forked tongue, flicked by scaling it in and out
   g.scale.set(1, 1, .001); return g;
 }
 function onPlace(p, yaw) {
-  snake = ra.creature(snakeG, {walkSpeed: .32, run: null, turn: .8, accel: .5, wander: 2.5, nose: 2.6, rad: .35});
+  // the creature only steers (invisible); the body is a smooth tube that follows the head's path (ra-comun/serpiente.js)
+  snake = ra.creature(snakeG, {walkSpeed: .32, run: null, turn: .8, accel: .5, wander: 2.5, nose: .35, rad: .3});
+  snake.obj.traverse(o => { if (o.isMesh) o.visible = false });
   snake.pos.copy(p); snake.yaw = yaw; snake.home = p.clone(); ra.world.add(snake.obj); snake.to('Quieta', 0);
-  tongue = makeTongue(); ra.world.add(tongue); tongue.userData.att = attach(ra, tongue, snake, 'head', new THREE.Vector3(0, .0, .40)); tongue.userData.t = 9;
+  const head = new THREE.Group(); const hm = ra.prop(headG); hm.rotation.y = HEAD_ROT; const bb = new THREE.Box3().setFromObject(hm); hm.position.set(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z - .035); head.add(hm);   // real anaconda head (Meshy), neck at the origin, snout +z
+  tongue = makeTongue(); tongue.position.set(0, -.008, HEAD_LEN * .9); tongue.scale.x = tongue.scale.y = .55; head.add(tongue); tongue.userData.t = 9;
+  B = snakeBody(ra, snake, {len: 5, rMax: .14, skin, head, strike: STRIKE, tile: 1.8}); window.__snake = B;
   say('🐍 ¡Una anaconda verde! Mírala sacar la lengua: así "huele" el aire. Toca 🌀 para que se enrosque.');
 }
 const rest = c => { c.idle(); c.st.wait = rnd(8, 12) };
@@ -47,26 +55,27 @@ function flick(n = 3) { if (tongue) { tongue.userData.t = 0; tongue.userData.n =
 
 function coil() {
   if (busy && !coiled) return;
-  if (coiled) { coiled = false; snake.act('Desenroscarse', 2.0, () => { snake.to('Quieta', .5); free(); rest(snake) }, [], .4); say('🐍 Se desenrosca despacito…'); return }
-  busy = ra.busy = true; snake.free = false; coiled = true; ra.play('hiss', .5);
-  snake.act('Enroscarse', 2.5, () => { snake.hold('Enroscada'); flick(4); say('🌀 ¡Enroscada! Así descansa y se protege. Toca 🌀 otra vez para que se estire.') }, [], .5);
+  if (coiled) { coiled = false; B.setCoil(false); ra.playLoop('reptar', .4); snake.act('Quieta', 2.5, () => { ra.stop('reptar'); free(); rest(snake) }); say('🐍 Se desenrosca despacito…'); return }
+  busy = ra.busy = true; snake.free = false; coiled = true; ra.play('hiss', .5); B.setCoil(true); ra.playLoop('reptar', .4);
+  snake.act('Quieta', 3, () => { ra.stop('reptar'); snake.hold('Quieta'); flick(4); say('🌀 ¡Enroscada! Así descansa y se protege. Toca 🌀 otra vez para que se estire.') });
   say('🌀 Se enrolla en espiral con la cabeza en el centro… ¡como una manguera gigante!');
 }
 function dropFish(p) {
   if (fish) ra.world.remove(fish); fish = ra.prop(fishG); fish.rotation.set(0, rnd(0, 6.28), Math.PI / 2); fish.position.copy(p); fish.position.y = .05; ra.world.add(fish);
   busy = ra.busy = true; snake.free = false; flick(4);
   say('🐟 ¡Un pez! Saca la lengua para olerlo… y se acerca sin hacer ruido.');
-  snake.approach(p, STRIKE, () => {
-    flick(2); const f = fish; let att = null;
-    snake.act('Atacar', 1.4, () => {
-      say('😮 ¡Se lo traga ENTERO! Su mandíbula se estira muchísimo. No mastica: ¡no tiene muelas!');
-      snake.act('Tragar', 5, () => { if (att) detach(ra, att); if (f) ra.world.remove(f); if (fish === f) fish = null; free(); rest(snake);
-        say('🐍 Después de una comida grande, una anaconda puede pasar semanas sin comer.') },
-        [[1.2, () => { if (f) f.userData.off.z = .48 }], [2.4, () => { if (f) { f.userData.off.z = .40; f.scale.multiplyScalar(.8) } }], [3.5, () => { if (f) { f.userData.off.z = .32; f.scale.multiplyScalar(.6) } }], [4.4, () => { if (att) detach(ra, att); att = null; if (f) ra.world.remove(f) }]], .3);
-    }, [[.72, () => { ra.play('splash', .6, 1.3); ra.play('crunch', .7, .8); f.userData.off = new THREE.Vector3(0, -.01, .58); att = attach(ra, f, snake, 'head', f.userData.off, new THREE.Euler(0, 0, Math.PI / 2)) }]], .2);
+  snake.approach(p, STRIKE + .25, () => {
+    flick(2); const f = fish; B.doStrike();
     say('💥 ¡ZAS! Ataca en un segundo. Las anacondas no son venenosas: atrapan con la boca y aprietan.');
+    snake.act('Quieta', 1.4, () => {
+      say('😮 ¡Se lo traga ENTERO! Su mandíbula se estira muchísimo. No mastica: ¡no tiene muelas!');
+      snake.act('Quieta', 5, () => { if (f) ra.world.remove(f); if (fish === f) fish = null; free(); rest(snake);
+        say('🐍 Después de una comida grande, una anaconda puede pasar semanas sin comer.') },
+        [[1.0, () => { if (f) f.userData.in = .5 }], [2.0, () => { if (f) { f.userData.in = .25; f.scale.multiplyScalar(.7) } }], [2.8, () => { if (f) { f.visible = false; B.swallow(); ra.play('crunch', .5, .7) } }]]);
+    }, [[.3, () => { ra.play('splash', .6, 1.3); ra.play('crunch', .7, .8); if (f) f.userData.in = .8 }]]);
   }, {});
 }
+
 function crawl() {
   if (busy) return; busy = ra.busy = true; snake.free = false;
   const tgt = ra.randomInZone ? ra.randomInZone() : snake.local(0, 0, 3);
@@ -77,8 +86,9 @@ function tongueBtn() { flick(5); ra.play('hiss', .8); if (!busy) snake.act('Quie
   say('👅 Su lengua de dos puntas atrapa olores del aire y los lleva a un órgano en la boca. ¡Así "huele" con la lengua!') }
 
 function update(dt) {
+  if (fish && fish.userData.in !== undefined && B) { const h = B.headPose; fish.position.copy(h.p).addScaledVector(h.dir, HEAD_LEN * fish.userData.in); fish.rotation.set(0, Math.atan2(h.dir.x, h.dir.z) + Math.PI / 2, Math.PI / 2) }
   if (tongue) { const u = tongue.userData; u.t += dt;
-    const ph = u.t / .32; const k = u.n && ph < u.n ? Math.sin(Math.PI * (ph % 1)) : 0; tongue.scale.z = Math.max(.001, k);
+    const ph = u.t / .32; const k = u.n && ph < u.n ? Math.sin(Math.PI * (ph % 1)) : 0; tongue.scale.z = Math.max(.001, k * .55);
     if (u.n && ph >= u.n) u.n = 0;
     if (!busy && (flickT -= dt) < 0) { flickT = rnd(3, 7); flick(rnd(2, 4) | 0) } }
 }

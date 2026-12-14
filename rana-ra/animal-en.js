@@ -1,5 +1,5 @@
 // Rana goliat en realidad aumentada: salto gigante, atrapa grillos con la lengua, se baña en un charco, silba.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797270198';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797275176';
 import {palmMode} from '../ra-comun/palma.js';
 
 let frog = null, frogG = null, cricketG = null, busy = false, cricket = null, tongue = null, pond = null, leapMove = null;
