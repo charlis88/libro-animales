@@ -1,6 +1,6 @@
 // Caracol de jardín en realidad aumentada: come lechuga, se esconde en su concha (también si lo tocas),
 // haces llover y sale feliz, y deja su rastro brillante de baba por donde pasa.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797270198';
 import {palmMode} from '../ra-comun/palma.js';
 
 let snail = null, snailG = null, leafG = null, leaf = null, busy = false, rain = null, rainT = 0, trail = [], lastTrail = null;

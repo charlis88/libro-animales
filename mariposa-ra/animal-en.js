@@ -1,8 +1,8 @@
 // Mariposa atlas en realidad aumentada: la oruga come hojas y crece, teje su capullo, y de él sale
 // una de las mariposas (polillas) más grandes del mundo, con "cabezas de cobra" en las puntas de las alas.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797270198';
 import {palmMode} from '../ra-comun/palma.js';
-import {flyer} from '../ra-comun/vuelo.js?v=1797269388';
+import {flyer} from '../ra-comun/vuelo.js?v=1797270198';
 
 let cat = null, catG = null, moth = null, mothG = null, leaf = null, cocoon = null, busy = false, F = null, stage = 'oruga', grow = 1, nextT = 12;
 const say = t => ra.msg(t);
@@ -37,7 +37,7 @@ ra.cfg.ready = Promise.all([ra.load('oruga.glb').then(g => { catG = g }), ra.loa
 const H = m => m / ra.k;
 
 function newCat(p, yaw) {
-  cat = ra.creature(ra.clone(catG), {walkSpeed: .012, walk: 'Caminar', turn: .9, accel: .03, wander: .1, nose: .05, rad: .03, ds: .06});
+  cat = ra.creature(ra.clone(catG), {walkSpeed: .02, walk: 'Caminar', turn: .9, accel: .03, wander: .1, nose: .05, rad: .03, ds: .06});
   cat.pos.copy(p); cat.yaw = yaw; cat.home = p.clone(); ra.world.add(cat.obj); cat.to('Quieta', 0); grow = 1; cat.obj.scale.setScalar(1); stage = 'oruga';
 }
 function onPlace(p, yaw) {
@@ -82,7 +82,7 @@ function leafAt(p) {
   if (leaf) ra.world.remove(leaf); leaf = makeLeaf(); leaf.position.copy(p); leaf.rotation.y = rnd(0, 6.28); ra.world.add(leaf); ra.play('salir', .35, 1.4);
   busy = ra.busy = true; cat.free = false; say("🍃 A leaf! There goes the caterpillar… slowly.");
   cat.approach(p, .052 * grow, () => {
-    const L = leaf; const bite = () => { if (L) biteLeaf(L) }; const munch = () => ra.play('munch', .9, rnd(.9, 1.1));
+    const L = leaf; const bite = () => { if (L) biteLeaf(L) }; const munch = () => ra.play('munch', 1, rnd(.9, 1.1));
     const ev = [[.3, munch], [.6, bite], [1.4, bite], [2.4, munch], [2.6, bite], [3.4, bite]];
     cat.act('Comer', 4, () => cat.act('Comer', 4, () => cat.act('Comer', 4, () => {
       if (L) { L.userData.fade = 1.2 } grow = Math.min(1.45, grow * 1.15); cat.obj.scale.setScalar(grow); free(); cat.free = true; cat.idle();

@@ -1,7 +1,7 @@
 // Pulpo en realidad aumentada: cambia de color para camuflarse, atrapa un cangrejo con sus brazos
 // y suelta su tinta para escapar como un cohete. Con burbujas y rayos de luz, como en el fondo del mar.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797269388';
-import {sea} from '../ra-comun/mar.js?v=1797269388';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797270198';
+import {sea} from '../ra-comun/mar.js?v=1797270198';
 
 let octo = null, octoG = null, crabG = null, crab = null, busy = false, S = null, inks = [], ci = 0, deep = false;
 const say = t => ra.msg(t);

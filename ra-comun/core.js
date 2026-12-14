@@ -287,10 +287,16 @@ export class RA {
     const viewer = await session.requestReferenceSpace('viewer'); this.hitSource = await session.requestHitTestSource({space: viewer});
     this.tapSource = await session.requestHitTestSourceForTransientInput({profile: 'generic-touchscreen'}).catch(() => null);
     this.msg(''); this.guide('📱', 'Mueve el teléfono despacio de lado a lado, mirando el piso');
-    session.addEventListener('select', () => this.onFloorTap(this.lastTap && performance.now() - this.lastTap.t < 600 ? this.lastTap.p.clone() : (!this.placed && this.reticleOK ? this.firstPoint(this.reticlePos) : null)));
+    session.addEventListener('select', e => { let p = null;
+      if (this.placed) try { const pose = e.frame.getPose(e.inputSource.targetRaySpace, this.renderer.xr.getReferenceSpace());   // exactly where the finger touched, on the animal's floor
+        if (pose) { const m = new THREE.Matrix4().fromArray(pose.transform.matrix); p = this.planeHit(new THREE.Ray(new THREE.Vector3().setFromMatrixPosition(m), new THREE.Vector3(0, 0, -1).transformDirection(m))) } } catch (err) {}
+      this.onFloorTap(p || (this.lastTap && performance.now() - this.lastTap.t < 600 ? this.lastTap.p.clone() : (!this.placed && this.reticleOK ? this.firstPoint(this.reticlePos) : null))) });
     session.addEventListener('end', () => location.reload());
     await this.cfg.ready;
   }
+  planeHit(ray) {   // tap ray -> point on the floor plane where the animal stands (world-local), or null
+    const o = this.world.localToWorld(new THREE.Vector3()); const hit = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -o.y), new THREE.Vector3());
+    return hit && hit.distanceTo(ray.origin) < 25 ? this.toWorld(hit).setY(0) : null }
   firstPoint(v) { this.world.position.y = v.y; this.world.updateMatrixWorld(true); return this.toWorld(v).setY(0) }
   sawFloor() { if (this.floorSeen) return; this.floorSeen = true; if (!this.placed) this.guide('👆', this.cfg.placeText || '¡Listo! Toca el piso donde quieres que aparezca', true) }
   // ---------- AR: iPhone (8th Wall engine) ----------
@@ -322,7 +328,8 @@ export class RA {
         self.camera.position.set(0, 1.4, 0); XR8.XrController.updateCameraProjectionMatrix({origin: self.camera.position, facing: self.camera.quaternion});
         self.eight = true; self.renderer.setAnimationLoop(null); self.renderer.domElement.style.display = 'none';
         $('start').classList.add('hide'); $('ui').classList.remove('hide'); self.msg('');
-        const tap8 = (x, y) => { const hits = XR8.XrController.hitTest(x / innerWidth, y / innerHeight, ['DETECTED_SURFACE', 'ESTIMATED_SURFACE', 'FEATURE_POINT']) || [];
+        const tap8 = (x, y) => { if (self.placed) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), self.camera); const p = self.planeHit(rc.ray); if (p) return self.onFloorTap(p) }
+          const hits = XR8.XrController.hitTest(x / innerWidth, y / innerHeight, ['DETECTED_SURFACE', 'ESTIMATED_SURFACE', 'FEATURE_POINT']) || [];
           const h = hits.find(q => q.type !== 'FEATURE_POINT') || hits[0]; if (!h) return self.onFloorTap(null);
           const v = new THREE.Vector3(h.position.x, h.position.y, h.position.z); self.onFloorTap(self.placed ? self.toWorld(v).setY(0) : self.firstPoint(v)) };
         cv.addEventListener('touchend', e => { const t = e.changedTouches[0]; if (t) tap8(t.clientX, t.clientY) }, {passive: true});
@@ -443,10 +450,10 @@ export class Creature {
     this.speed += Math.max(-o.accel * dt * 2, Math.min(o.accel * dt, desired - this.speed));
     this.ra.stepMove(this, Math.sin(this.yaw) * this.speed * dt, Math.cos(this.yaw) * this.speed * dt); return dist
   }
-  gait() { const s = this.speed, o = this.o; if (s < .03) return;
+  gait() { const s = this.speed, o = this.o; if (s < Math.min(.03, o.walkSpeed * .3)) return;   // tiny animals (snail, caterpillar) move slower than .03
     if (o.run && s > (o.walkSpeed + o.runSpeed) / 2) this.to(o.run, .25, Math.min(1.6, Math.max(.7, s / o.runSpeed)));
     else this.to(o.walk, .3, Math.min(1.7, Math.max(.45, s / o.walkSpeed))) }
-  brake(clip, dt) { this.speed = Math.max(0, this.speed - 3 * dt * Math.max(1, this.o.walkSpeed)); if (this.speed < .03) { this.speed = 0; this.to(clip || this.o.idle, .45) } else this.gait() }
+  brake(clip, dt) { this.speed = Math.max(0, this.speed - 3 * dt * Math.max(1, this.o.walkSpeed)); if (this.speed < Math.min(.03, this.o.walkSpeed * .3)) { this.speed = 0; this.to(clip || this.o.idle, .45) } else this.gait() }
   update(dt) {
     const st = this.st; st.t += dt; const o = this.o;
     switch (st.name) {
