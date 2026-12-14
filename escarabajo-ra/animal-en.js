@@ -1,6 +1,6 @@
 // Escarabajo pelotero en realidad aumentada: rueda su bola de estiércol (patas de atrás, de reversa) hacia donde tocas,
 // modo noche: se sube a la bola, "baila" mirando la Vía Láctea y rueda en línea recta; bola gigante para ver su fuerza.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797281695';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797282721';
 import {palmMode} from '../ra-comun/palma.js';
 
 let bug = null, bugG = null, ball = null, busy = false, push = null, night = null, onBall = false;
@@ -17,7 +17,7 @@ const ra = new RA({
   sizes: {"Big": BIG, "Real size": 1, "Giant": 25},
   sizeMsg: {"Big": "🔍 Big, so you can see it well.", "Giant": "😮 Giant! Look at its spiny legs for pushing and digging."},
   realText: "🪲 This is its real size: like your thumbnail! Look for it on the floor.",
-  viewDist: .25, viewH: .04, shadowSpan: .08, groundColor: 0xb59a6e, zoneR: .22,
+  viewDist: .25, viewH: .04, shadowSpan: .08, groundColor: 0xb59a6e, zoneR: .1, maxPlace: .7,
   buttons: [{id: 'mano', label: "🖐️ On your hand"}, {id: 'rodar', label: "🟤 Roll the ball"}, {id: 'noche', label: "🌙 Night"}, {id: 'gigante', label: "💪 Giant ball"}, {id: 'sonido', label: "🔊 Buzz"}],
   commands: [
     ['roll', ['rueda', 'rodar', 'bola', 'empuja', 'roll', 'push', 'ball']],
@@ -102,7 +102,7 @@ function nightMode() {
   bug.goto(ball.position.clone().setY(0).add(bug.fwd().multiplyScalar(-.002)).sub(ball.position.clone().setY(0).sub(bug.pos).setY(0).normalize().multiplyScalar(ball.userData.r + .012)), () => {
     climbOn(() => { say("💃 It climbs on its ball and \"dances\" in circles: it's looking at the Milky Way to know which way to go!");
       bug.act('Bailar', 6, () => { getOff(); say("⭐ It's the first animal we know of that uses the Milky Way to find its way! That's how it rolls its ball in a straight line."); busy = ra.busy = false;
-        rollTo(ball.position.clone().setY(0).add(new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(.2))) },
+        rollTo(near(ball.position.clone().setY(0).add(new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(.06)))) },
         [[1.5, () => spin = 1.6], [3.0, () => spin = -1.2], [4.5, () => spin = 0]], .3) });
   }, {dist: .006});
 }
@@ -136,7 +136,14 @@ function onButton(id) {
   else if (id === 'noche') nightMode();
   else if (id === 'gigante') giant();
 }
-function onTap(id, p) { if (id === 'rodar') rollTo(p) }
+function onTap(id, p) { if (id === 'rodar') rollTo(near(p)) }
+// keep the action close to the phone: at most 0.4 m (real) of rolling and never more than 0.8 m from the camera
+function near(p) {
+  const k = ra.k, bp = ball.position.clone().setY(0), c = ra.camFloorPos(); let t = p.clone().setY(0);
+  const d = t.distanceTo(bp) * k; if (d > .4) t = bp.clone().lerp(t, .4 / d);
+  const dc = t.distanceTo(c) * k; if (dc > .8) t = c.clone().lerp(t, .8 / dc);
+  return t;
+}
 function command(c) {
   if (c === 'speak') return buzz();
   if (busy && c !== 'stay') { say("🪲 It's busy! Wait a moment."); return }

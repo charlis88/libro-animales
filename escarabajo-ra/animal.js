@@ -1,6 +1,6 @@
 // Escarabajo pelotero en realidad aumentada: rueda su bola de estiércol (patas de atrás, de reversa) hacia donde tocas,
 // modo noche: se sube a la bola, "baila" mirando la Vía Láctea y rueda en línea recta; bola gigante para ver su fuerza.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797281695';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797282721';
 import {palmMode} from '../ra-comun/palma.js';
 
 let bug = null, bugG = null, ball = null, busy = false, push = null, night = null, onBall = false;
@@ -17,7 +17,7 @@ const ra = new RA({
   sizes: {'Grande': BIG, 'Tamaño real': 1, 'Gigante': 25},
   sizeMsg: {'Grande': '🔍 Grande, para verlo bien.', 'Gigante': '😮 ¡Gigante! Mira sus patas con espinas para empujar y cavar.'},
   realText: '🪲 Este es su tamaño real: ¡como la uña de tu dedo gordo! Búscalo en el piso.',
-  viewDist: .25, viewH: .04, shadowSpan: .08, groundColor: 0xb59a6e, zoneR: .22,
+  viewDist: .25, viewH: .04, shadowSpan: .08, groundColor: 0xb59a6e, zoneR: .1, maxPlace: .7,
   buttons: [{id: 'mano', label: '🖐️ A tu mano'}, {id: 'rodar', label: '🟤 Rodar la bola'}, {id: 'noche', label: '🌙 Noche'}, {id: 'gigante', label: '💪 Bola gigante'}, {id: 'sonido', label: '🔊 Zumbido'}],
   commands: [
     ['roll', ['rueda', 'rodar', 'bola', 'empuja', 'roll', 'push', 'ball']],
@@ -102,7 +102,7 @@ function nightMode() {
   bug.goto(ball.position.clone().setY(0).add(bug.fwd().multiplyScalar(-.002)).sub(ball.position.clone().setY(0).sub(bug.pos).setY(0).normalize().multiplyScalar(ball.userData.r + .012)), () => {
     climbOn(() => { say('💃 Se sube a su bola y "baila" dando vueltas: ¡está mirando la Vía Láctea para saber hacia dónde ir!');
       bug.act('Bailar', 6, () => { getOff(); say('⭐ ¡Es el primer animal que sabemos que se guía con la Vía Láctea! Así rueda su bola en línea recta.'); busy = ra.busy = false;
-        rollTo(ball.position.clone().setY(0).add(new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(.2))) },
+        rollTo(near(ball.position.clone().setY(0).add(new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(.06)))) },
         [[1.5, () => spin = 1.6], [3.0, () => spin = -1.2], [4.5, () => spin = 0]], .3) });
   }, {dist: .006});
 }
@@ -136,7 +136,14 @@ function onButton(id) {
   else if (id === 'noche') nightMode();
   else if (id === 'gigante') giant();
 }
-function onTap(id, p) { if (id === 'rodar') rollTo(p) }
+function onTap(id, p) { if (id === 'rodar') rollTo(near(p)) }
+// keep the action close to the phone: at most 0.4 m (real) of rolling and never more than 0.8 m from the camera
+function near(p) {
+  const k = ra.k, bp = ball.position.clone().setY(0), c = ra.camFloorPos(); let t = p.clone().setY(0);
+  const d = t.distanceTo(bp) * k; if (d > .4) t = bp.clone().lerp(t, .4 / d);
+  const dc = t.distanceTo(c) * k; if (dc > .8) t = c.clone().lerp(t, .8 / dc);
+  return t;
+}
 function command(c) {
   if (c === 'speak') return buzz();
   if (busy && c !== 'stay') { say('🪲 ¡Está ocupado! Espera un momento.'); return }

@@ -5,9 +5,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797281695';
-import {narrator} from './voz.js?v=1797281695';
-import {finder} from './flecha.js?v=1797281695';
+import {liveLang} from './idioma.js?v=1797282721';
+import {narrator} from './voz.js?v=1797282721';
+import {finder} from './flecha.js?v=1797282721';
 const PAGE_LANG = 'es';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -151,6 +151,7 @@ export class RA {
     const k = this.pending; this.cancelAsk(); this.cfg.onTap && this.cfg.onTap(k, p)
   }
   placeAll(p) {
+    if (this.cfg.maxPlace) { const c = this.camFloorPos(), d = p.distanceTo(c) * this.k; if (d > this.cfg.maxPlace) p = c.lerp(p, this.cfg.maxPlace / d) }   // small animals: never farther than this (metres) from the phone
     this.home = p.clone(); this.placed = true; this.reticle.visible = false; this.guide(null);
     const yaw = angTo(p, this.camFloorPos());
     this.circleZone(p, this.cfg.zoneR || 2.5);
