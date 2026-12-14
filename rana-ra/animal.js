@@ -1,5 +1,5 @@
 // Rana goliat en realidad aumentada: salto gigante, atrapa grillos con la lengua, se baña en un charco, silba.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let frog = null, frogG = null, cricketG = null, busy = false, cricket = null, tongue = null, pond = null, leapMove = null;
 const say = t => ra.msg(t);
@@ -9,7 +9,7 @@ const ra = new RA({
   emoji: '🐸', title: 'Rana goliat de tamaño real', theName: 'a la rana goliat',
   intro: 'Pon en tu cuarto la rana más grande del mundo: ¡es del tamaño de un gato! Hazla saltar, dale un grillo y ponle un charco para que nade.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca la rana',
-  sounds: {cri: 'grillo.mp3', whistle: 'silbido.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3'},
+  sounds: {cri: 'grillo.mp3', whistle: 'silbido.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3', lengua: '../ra-comun/snd/lengua.mp3'},
   usdz: 'rana.usdz', qlimg: 'rana-ql.jpg',
   sizes: {'Tamaño real': 1, 'Gigante': 3},
   sizeMsg: {'Gigante': '🔍 ¡Rana gigante! Así ves de cerca su piel y sus ojos.'},
@@ -62,7 +62,7 @@ function dropCricket(p) {
 }
 function shoot() {
   const c = cricket; if (!c) { free(); return }
-  tongue = makeTongue(); ra.world.add(tongue); const inv = new THREE.Matrix4();
+  tongue = makeTongue(); ra.world.add(tongue); ra.play('lengua', .9); const inv = new THREE.Matrix4();
   const mouth = () => { inv.copy(ra.world.matrixWorld).invert(); return frog.obj.localToWorld(MOUTH.clone()).applyMatrix4(inv) };
   let t = 0; const OUT = .07, HOLD = .05, BACK = .12;
   say('💥 ¡ZAS! Su lengua sale de un latigazo, pegajosa, y se lo lleva a la boca.');

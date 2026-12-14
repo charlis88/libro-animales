@@ -1,7 +1,7 @@
 // Jirafa en realidad aumentada: hojas de acacia en lo alto (lengua larga), beber abriendo las patas, cría que mama, galope.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
-let mom = null, calf = null, momG, calfG, acaciaG;
+let mom = null, calf = null, momG, calfG, acaciaG, troncoG, aguaG;
 let tree = null, trough = null, busy = false, tongue = null, tongueOut = 0;
 const MOUTH_HI = {y: 4.85, z: 1.44}, MOUTH_LO = {y: .78, z: 1.17};   // from rig/jirafa.py (browse / drink poses)
 const say = t => ra.msg(t);
@@ -10,7 +10,8 @@ const ra = new RA({
   emoji: '🦒', title: "Real-size giraffe", theName: "the giraffe",
   intro: "Put the mother giraffe and her calf here. She's almost 5 meters (16 feet) tall! Give her an acacia tree to eat from with her long tongue, give her water, and let the calf drink milk.",
   placeText: "Ready! Tap the floor where you want the giraffe to appear (better outside, she's very tall!)",
-  sounds: {hum: 'hum.mp3', snort: 'snort.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3'},
+  sounds: {hum: 'hum.mp3', snort: 'snort.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos2.mp3', galope: '../ra-comun/snd/galope.mp3', hojas: '../ra-comun/snd/hojas.mp3', beber: '../ra-comun/snd/beber.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .5, run: {snd: 'galope', vol: .8}}, {snd: 'pasos', who: () => calf, vol: .25}],
   usdz: 'jirafa.usdz', qlimg: 'jirafa-ql.jpg',
   sizes: {"Real size": 1, "House size": .38},
   realText: "🦒 Almost 5 meters (16 feet)! It's the tallest animal in the world: she could look through a second-floor window.",
@@ -31,7 +32,7 @@ const ra = new RA({
   onPlace, onButton, onTap, command, update,
 });
 ra.cfg.ready = Promise.all([
-  ra.load('jirafa.glb').then(g => { momG = g }), ra.load('jirafa_cria.glb').then(g => { calfG = g }), ra.load('acacia.glb').then(g => { acaciaG = g }),
+  ra.load('jirafa.glb').then(g => { momG = g }), ra.load('jirafa_cria.glb').then(g => { calfG = g }), ra.load('acacia.glb').then(g => { acaciaG = g }), ra.load('tronco.glb').then(g => { troncoG = g }), ra.load('abrevadero.glb').then(g => { aguaG = g }),
 ]);
 
 function onPlace(p, yaw) {
@@ -60,22 +61,12 @@ function update(dt) {
 // ---------- props ----------
 function makeTree() {
   const g = new THREE.Group(), H = MOUTH_HI.y + .15;
-  const bark = new THREE.MeshStandardMaterial({color: 0x6b5238, roughness: 1});
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.11, .18, H, 12), bark); trunk.position.y = H / 2; trunk.castShadow = true; g.add(trunk);
-  for (const [a, l] of [[.7, 1.0], [-.8, .9], [2.4, .8]]) { const br = new THREE.Mesh(new THREE.CylinderGeometry(.04, .07, l, 8), bark);
-    br.position.set(Math.cos(a) * l * .35, H - .15, Math.sin(a) * l * .35); br.rotation.set(Math.sin(a) * .9, 0, -Math.cos(a) * .9); g.add(br) }
+  const trunk = ra.prop(troncoG); trunk.scale.set(2.2, H, 2.2); g.add(trunk);   // real acacia trunk (Meshy), leaf clumps on top
   const crown = new THREE.Group(); crown.position.y = H - .45; g.add(crown); g.userData.crown = crown; g.userData.leaves = [];
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const lf = ra.prop(acaciaG); lf.scale.setScalar(1.35); lf.position.set(Math.cos(a) * .75, rnd(0, .25), Math.sin(a) * .75); lf.rotation.y = -a; crown.add(lf); g.userData.leaves.push(lf) }
   return g
 }
-function makeTrough() {
-  const g = new THREE.Group();
-  const stump = new THREE.Mesh(new THREE.CylinderGeometry(.28, .34, .55, 16), new THREE.MeshStandardMaterial({color: 0x7a5a3a, roughness: 1})); stump.position.y = .275; stump.castShadow = true; g.add(stump);
-  const ring = new THREE.Mesh(new THREE.CircleGeometry(.28, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: 0xc9a36d, roughness: 1})); ring.position.y = .551; g.add(ring);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.42, .3, .2, 32, 1, true), new THREE.MeshStandardMaterial({color: 0x8d8f93, metalness: .5, roughness: .4, side: THREE.DoubleSide})); bowl.position.y = .65; g.add(bowl);
-  const wat = new THREE.Mesh(new THREE.CircleGeometry(.4, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x3f8fb8, roughness: .1, transparent: true, opacity: .85})); wat.position.y = .73; g.add(wat);
-  return g
-}
+function makeTrough() { const g = ra.prop(aguaG); g.scale.set(.65, 1, .65); g.rotation.y = rnd(0, 6.28); return g }   // stone water trough (Meshy), water inside the model
 
 // ---------- actions ----------
 function rest(c) { c.idle(); c.st.wait = rnd(8, 12) }
@@ -86,7 +77,7 @@ function browse() {
   mom.approach(edge, MOUTH_HI.z, () => {
     say("👅 She wraps her tongue, almost half a meter (1.5 feet) long, around the leaves… and she doesn't mind the thorns!");
     const leaves = tree.userData.leaves; const near = leaves.slice().sort((a, b) => a.getWorldPosition(new THREE.Vector3()).distanceTo(mom.obj.position) - b.getWorldPosition(new THREE.Vector3()).distanceTo(mom.obj.position)).slice(0, 3);
-    const ev = []; for (let i = 0; i < 6; i++) ev.push([1.5 + i * 2.4, () => { ra.play('crunch', .35, .8); for (const l of near) l.scale.multiplyScalar(.88) }]);
+    const ev = []; for (let i = 0; i < 6; i++) ev.push([1.5 + i * 2.4, () => { ra.play('crunch', .35, .8); ra.play('hojas', .6); for (const l of near) l.scale.multiplyScalar(.88) }]);
     mom.act('Ramonear', 16, () => { busy = ra.busy = false; rest(mom); say("🦒 Yummy! A giraffe eats up to 30 kilos (66 pounds) of leaves a day.") }, ev);
   });
 }
@@ -94,7 +85,7 @@ function drink() {
   if (!trough) return; busy = ra.busy = true; say("💧 She's going to drink some water…");
   mom.approach(trough.position, MOUTH_LO.z, () => {
     say("💧 To drink she has to spread her front legs wide. That's why she only drinks every few days!");
-    mom.act('Beber', 7, () => { busy = ra.busy = false; rest(mom) }, [[2.2, () => ra.play('splash', .3, 1.5)], [3.6, () => ra.play('splash', .25, 1.3)]]);
+    mom.act('Beber', 7, () => { busy = ra.busy = false; rest(mom) }, [[2.2, () => ra.play('beber', .8)], [3.6, () => ra.play('splash', .25, 1.3)]]);
   });
 }
 function nurse() {
@@ -103,7 +94,7 @@ function nurse() {
   const spot = mom.local(.62, 0, -.45);
   calf.goto(spot, () => { calf.turnTo(mom.local(-.1, 0, -1.4), () => {
     say("🍼 It's nursing! The calf is already almost 2 meters (6 feet) tall when it's born, and it drinks milk until it's one year old.");
-    calf.act('Mamar', 10, () => { busy = ra.busy = false; mom.free = true; rest(mom); calfFollow(); say("🦒 Full tummy! Now the calf wants to play.") })
+    ra.playLoop('mamar', .6); calf.act('Mamar', 10, () => { ra.stop('mamar'); busy = ra.busy = false; mom.free = true; rest(mom); calfFollow(); say("🦒 Full tummy! Now the calf wants to play.") })
   }) }, {dist: .15});
 }
 function gallop() {

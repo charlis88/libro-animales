@@ -1,5 +1,5 @@
 // Castor en realidad aumentada: roe un árbol hasta tumbarlo, golpe de cola, las crías maman a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let mom = null, momG = null, kitG = null, treeG = null, busy = false, kits = [], tree = null, chips = [];
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🦫', title: 'Castor de tamaño real', theName: 'al castor',
   intro: 'Pon una mamá castor y sus crías en tu cuarto o en el patio. Ponle un árbol y mira cómo lo roe hasta tumbarlo, haz que golpee con la cola y deja que las crías tomen leche.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca la castor',
-  sounds: {gnaw: 'gnawS.mp3', slap: 'slap.mp3', kits: 'kits.mp3', call: 'beaver.mp3', fall: 'fall.mp3'},
+  sounds: {gnaw: 'gnawS.mp3', slap: 'slap.mp3', kits: 'kits.mp3', call: 'beaver.mp3', fall: 'fall.mp3', pasos: '../ra-comun/snd/pasos2.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .25}],
   usdz: 'castor.usdz', qlimg: 'castor-ql.jpg',
   sizes: {'Tamaño real': 1, 'Gigante': 2},
   sizeMsg: {'Gigante': '🔍 ¡Castor gigante! Mira de cerca sus dientes naranjas.'},
@@ -92,7 +93,7 @@ function nurse() {
     mom.hold('Sentada'); let n = 0;
     kits.forEach((k, i) => {
       k.goto(mom.local(i ? -.14 : .14, 0, .30), () => k.turnTo(mom.local(0, 0, -.2), () => {
-        k.act('Mamar', 10, () => { kitBeside(k); if (++n === kits.length) { mom.act('Pararse', 1.0, () => { mom.to('Quieta', .4); free(); rest(mom) }, [], .3);
+        if (!i) ra.playLoop('mamar', .45); k.act('Mamar', 10, () => { kitBeside(k); if (++n === kits.length) { ra.stop('mamar'); mom.act('Pararse', 1.0, () => { mom.to('Quieta', .4); free(); rest(mom) }, [], .3);
           say('🦫 ¡Barriguitas llenas! Las crías se quedan con su familia dos años, ayudando a construir la casa.') } });
         if (i === 0) { ra.play('kits', .7); say('🍼 ¡Toman leche! Las crías de castor nacen con pelo y con los ojos abiertos… ¡y nadan desde el primer día!') }
       }), {dist: .06});

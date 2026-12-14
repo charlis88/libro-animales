@@ -1,8 +1,8 @@
 // Ballena azul y su cría en realidad aumentada: el animal más grande que ha existido nada por el aire como en el mar.
 // La cría nada siempre a su lado y mama junto a su barriga; la mamá canta, sopla agua y come kril.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797268454';
-import {sea} from '../ra-comun/mar.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {flyer, rings} from '../ra-comun/vuelo.js?v=1797268984';
+import {sea} from '../ra-comun/mar.js?v=1797268984';
 
 let mom = null, momG = null, calf = null, calfG = null, busy = false, F = null, FC = null, S = null, R = null, deep = false, nursing = false, chub = 1, spray = null, krill = null;
 const say = t => ra.msg(t);
@@ -13,7 +13,8 @@ const ra = new RA({
   emoji: '🐋', title: 'Ballena azul', theName: 'a la ballena azul',
   intro: 'La ballena azul es el animal más grande que ha existido. Ponla con su cría a nadar por el aire de tu cuarto o tu patio: la cría toma leche, la mamá canta, sopla agua y come kril.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezcan las ballenas',
-  sounds: {mar: 'mar.mp3', canto: 'song.mp3', cria: 'calf.mp3', soplido: 'soplido.mp3'},
+  sounds: {mar: 'mar.mp3', canto: 'song.mp3', cria: 'calf.mp3', soplido: 'soplido.mp3', nado: '../ra-comun/snd/nado.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'nado', who: () => mom, spd: () => F ? F.speedNow() : 0, ws: 1.2, vol: .5}],
   usdz: 'ballena.usdz', qlimg: 'ballena-ql.jpg',
   sizes: {'Pequeña': SMALL, 'Mediana': .2, 'Tamaño real': 1},
   sizeMsg: {'Pequeña': '🐋 Pequeña, para que quepa en la casa.', 'Mediana': '🐋 Mediana: 5 metros. ¡Y aún es pequeña!'},
@@ -59,9 +60,9 @@ const free = () => { busy = ra.busy = false };
 function nurse() {
   if (busy) return; busy = ra.busy = true; F.to(F.pos().add(mom.fwd().multiplyScalar(6)), null, {speed: .6}); nursing = true;
   say('🍼 ¡Hora de la leche! La cría se pone junto a la barriga de su mamá…');
-  later(5, () => { ra.play('cria', .8); milk(); say('🍼 ¡Toma leche! La leche de ballena es espesa como la pasta de dientes, para que no se pierda en el agua.') });
+  later(5, () => { ra.play('cria', .8); ra.playLoop('mamar', .5); milk(); say('🍼 ¡Toma leche! La leche de ballena es espesa como la pasta de dientes, para que no se pierda en el agua.') });
   later(10, () => { milk(); say('😋 La cría toma cientos de litros de leche al día ¡y engorda unos 90 kilos por día!') });
-  later(15, () => { nursing = false; chub = Math.min(1.18, chub + .06); calf.obj.scale.set(chub, chub, 1 + (chub - 1) * .4); free(); ra.play('cria', .6); say('🐳 ¡Qué llenita quedó! Mira: está un poquito más gordita.') });
+  later(15, () => { ra.stop('mamar'); nursing = false; chub = Math.min(1.18, chub + .06); calf.obj.scale.set(chub, chub, 1 + (chub - 1) * .4); free(); ra.play('cria', .6); say('🐳 ¡Qué llenita quedó! Mira: está un poquito más gordita.') });
 }
 function milk() {
   const p = mom.local(NURSE.x - 1, mom.yOff + 1, NURSE.z + 1.5); const N = 60, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) pos.set([p.x + rnd(-.5, .5), p.y + rnd(-.5, .5), p.z + rnd(-.5, .5)], i * 3);

@@ -1,5 +1,5 @@
 // Canguro rojo en realidad aumentada: saltos, cría que sale y entra a la bolsa y mama, pasto, descanso.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let mom = null, joey = null, momG, joeyG, grass = null, busy = false, joeyTick = null, inPouch = false, xray = null;
 const POUCH_OFF = new THREE.Vector3(0, -.173, .152), JOEY_S = .72;
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🦘', title: "Real-size red kangaroo", theName: "the kangaroo",
   intro: "Put the mother kangaroo in your room or yard. Her joey stays beside her and can climb into the pouch. Make her hop, give her grass, and look inside the pouch to see the joey drinking milk.",
   placeText: "Ready! Tap the floor where you want the kangaroo to appear",
-  sounds: {roo: 'roo.mp3', crunch: 'mordisco.mp3'},
+  sounds: {roo: 'roo.mp3', crunch: 'mordisco.mp3', saltos: 'saltos.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'saltos', who: () => mom, vol: .7}],
   usdz: 'canguro.usdz', qlimg: 'canguro-ql.jpg',
   viewDist: 4, viewH: 1.5, groundColor: 0xc98f5a,
   buttons: [
@@ -27,7 +28,8 @@ const ra = new RA({
   help: "<b>Tell the kangaroo</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieta · 🌿 <b>free</b> / libre<br>🦘 <b>jump</b> / salta · 💨 <b>run</b> / corre<br>🌾 <b>grass</b> / pasto · 🍼 <b>milk</b> / mamar · 😴 <b>lie down</b> / échate<br>👜 <b>pouch</b> / bolsa · 🚪 <b>out</b> / sal (the joey) · 🐾 <b>scratch</b> / ráscate<br>🔊 <b>speak</b> / habla<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🌾 you choose the spot: tap the button and then the floor.</small>",
   onPlace, onButton, onTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('canguro.glb').then(g => { momG = g }), ra.load('canguro_cria.glb').then(g => { joeyG = g })]);
+ra.cfg.ready = Promise.all([ra.load('canguro.glb').then(g => { momG = g }), ra.load('canguro_cria.glb').then(g => { joeyG = g }), ra.load('pasto.glb').then(g => { pastoG = g })]);
+let pastoG = null;
 
 function onPlace(p, yaw) {
   mom = ra.creature(momG, {walk: 'Salto', walkSpeed: 1.3, turn: 2.6, accel: 2.5, wander: 2.5});
@@ -73,25 +75,20 @@ function intoPouch(then) {
   joey.goto(mom.local(0, 0, .75), () => joey.turnTo(mom.pos, () => joey.act('Salto', .62, () => { toPouch(); then && then() })), {dist: .15});
 }
 
-function makeGrass() {
-  const g = new THREE.Group(); g.userData.blades = [];
-  for (let i = 0; i < 90; i++) { const h = rnd(.18, .42); const m = new THREE.Mesh(new THREE.ConeGeometry(.012, h, 4).translate(0, h / 2, 0), new THREE.MeshStandardMaterial({color: new THREE.Color().setHSL(rnd(.2, .28), .55, rnd(.28, .42)), roughness: 1}));
-    const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * .2; m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); m.rotation.set(rnd(-.35, .35), rnd(0, 6), rnd(-.35, .35)); m.castShadow = true; g.add(m); g.userData.blades.push(m) }
-  return g
-}
+function makeGrass() { const g = new THREE.Group(); const m = ra.prop(pastoG); m.rotation.y = rnd(0, 6.28); g.add(m); g.userData.blades = [m]; return g }   // real grass tuft (Meshy)
 function rest(c) { c.idle(); c.st.wait = rnd(7, 11) }
 function graze() {
   if (!grass) return; busy = ra.busy = true; say("🌾 Fresh grass! She hops over to it…");
   mom.approach(grass.position, .78, () => {
     say("🌾 To eat she leans on her hands and her tail: the tail is like a fifth leg!");
-    const ev = []; for (let i = 0; i < 6; i++) ev.push([1 + i * 1.6, () => { ra.play('crunch', .3, 1.2); for (const b of grass.userData.blades) b.scale.y *= .82 }]);
+    const ev = []; for (let i = 0; i < 6; i++) ev.push([1 + i * 1.6, () => { ra.play('crunch', .3, 1.2); for (const b of grass.userData.blades) { b.scale.y *= .82; b.scale.x *= .95; b.scale.z *= .95 } }]);
     mom.act('Pastar', 10, () => { busy = ra.busy = false; rest(mom); if (grass) { ra.world.remove(grass); grass = null } say("🦘 Done! Kangaroos can go a long time without drinking water.") }, ev);
   });
 }
 function nurse() {
   if (busy) return; busy = ra.busy = true; mom.hold('Quieta'); mom.free = false;
   const go = () => { toPouch('Mamar'); setXray(true); say("🔍 Look inside the pouch! The joey drinks milk from its mom. In there it's warm and safe.");
-    mom.act('Quieta', 10, () => { setXray(false); toPouch(); busy = ra.busy = false; mom.free = true; rest(mom); say("🦘 Full tummy! The joey lives in the pouch for about 8 months. Say \"out!\" so it comes out.") }) };
+    ra.playLoop('mamar', .6); mom.act('Quieta', 10, () => { ra.stop('mamar'); setXray(false); toPouch(); busy = ra.busy = false; mom.free = true; rest(mom); say("🦘 Full tummy! The joey lives in the pouch for about 8 months. Say \"out!\" so it comes out.") }) };
   if (inPouch) go(); else { say("🍼 The joey jumps into the pouch…"); intoPouch(go) }
 }
 function hops() { if (busy) return; busy = ra.busy = true; const c = mom.pos.clone(); let k = 0; const R = 1.8;

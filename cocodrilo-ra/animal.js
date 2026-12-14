@@ -1,5 +1,5 @@
 // Cocodrilo de agua salada en realidad aumentada: boca abierta al sol, atrapa el pez, lleva una cría en la boca, bramido.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let mom = null, momG = null, babyG = null, fishG = null, busy = false, fish = null, babies = [];
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐊', title: 'Cocodrilo de tamaño real', theName: 'al cocodrilo',
   intro: 'Pon a la mamá cocodrilo y a sus crías en el patio o en tu cuarto. ¡Mide 4 metros! Mira cómo abre la boca al sol, cómo atrapa un pez y cómo lleva a sus crías con cuidado en la boca.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca la cocodrilo',
-  sounds: {bram: 'bramido.mp3', crias: 'crias_coco.mp3', crunch: 'mordisco.mp3', splash: 'splash.mp3'},
+  sounds: {bram: 'bramido.mp3', crias: 'crias_coco.mp3', crunch: 'mordisco.mp3', splash: 'splash.mp3', reptar: '../ra-comun/snd/reptar.mp3'},
+  steps: [{snd: 'reptar', who: () => mom, vol: .5}],
   usdz: 'cocodrilo.usdz', qlimg: 'cocodrilo-ql.jpg',
   sizes: {'Tamaño real': 1, 'Tamaño casa': 0.4},
   realText: '🐊 ¡4 metros! El cocodrilo de agua salada es el reptil más grande del mundo.',

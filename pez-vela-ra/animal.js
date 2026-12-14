@@ -1,8 +1,8 @@
 // Pez vela en realidad aumentada: uno de los peces más rápidos del mundo nada por el aire de tu cuarto como en el mar.
 // Levanta su vela enorme, nada a toda velocidad y caza sardinas: las rodea con la vela alzada y las golpea con su pico.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
-import {flyer} from '../ra-comun/vuelo.js?v=1797268454';
-import {sea, school} from '../ra-comun/mar.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {flyer} from '../ra-comun/vuelo.js?v=1797268984';
+import {sea, school} from '../ra-comun/mar.js?v=1797268984';
 
 let fish = null, fishG = null, sardG = null, busy = false, F = null, S = null, ball = null, deep = false, glow = 0, mats = [], sail = 0;
 const say = t => ra.msg(t);
@@ -13,7 +13,8 @@ const ra = new RA({
   emoji: '🐟', title: 'Pez vela', theName: 'al pez vela',
   intro: 'Convierte tu cuarto o tu patio en el mar: el pez vela, uno de los peces más rápidos del mundo, nada por el aire. Mira cómo levanta su vela, cómo corre y cómo caza sardinas.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el pez vela',
-  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3'},
+  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3', nado: '../ra-comun/snd/nado.mp3'},
+  steps: [{snd: 'nado', who: () => fish, spd: () => F ? F.speedNow() : 0, ws: .8, vol: .5}],
   usdz: 'pez_vela.usdz', qlimg: 'pez_vela-ql.jpg',
   sizes: {'Mediano': SMALL, 'Tamaño real': 1},
   sizeMsg: {'Mediano': '🐟 Mediano, para que quepa en la casa.'},

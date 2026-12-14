@@ -1,7 +1,7 @@
 // Mariposa atlas en realidad aumentada: la oruga come hojas y crece, teje su capullo, y de él sale
 // una de las mariposas (polillas) más grandes del mundo, con "cabezas de cobra" en las puntas de las alas.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
-import {flyer} from '../ra-comun/vuelo.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {flyer} from '../ra-comun/vuelo.js?v=1797268984';
 
 let cat = null, catG = null, moth = null, mothG = null, leaf = null, cocoon = null, busy = false, F = null, stage = 'oruga', grow = 1, nextT = 12;
 const say = t => ra.msg(t);

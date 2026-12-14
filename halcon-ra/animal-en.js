@@ -1,6 +1,6 @@
 // Halcón peregrino en realidad aumentada: posado, abre las alas, vuela en círculos por el cuarto o el patio,
 // y el señuelo: sube alto y hace su picada (el animal más rápido del mundo) hasta atraparlo.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let hawk = null, hawkG = null, busy = false, fl = null, lure = null, nextTrip = 20;
 const say = t => ra.msg(t);
@@ -10,7 +10,7 @@ const ra = new RA({
   emoji: '🦅', title: "Peregrine falcon", theName: "the peregrine falcon",
   intro: "Put a peregrine falcon in your room or yard. Open its wings, make it fly in circles and throw it the lure to see its dive: it's the fastest animal in the world!",
   placeText: "Ready! Tap the floor where you want the falcon to land",
-  sounds: {kak: 'halcon.mp3', whoosh: 'silbido.mp3'},
+  sounds: {kak: 'halcon.mp3', whoosh: 'silbido.mp3', alas: '../ra-comun/snd/alas.mp3', aleteo: '../ra-comun/snd/aleteo2.mp3'},
   usdz: 'halcon.usdz', qlimg: 'halcon-ql.jpg',
   realText: "🦅 It's about 40 cm (16 inches) tall, and with its wings open, a meter (3 feet)!",
   viewDist: 2.2, viewH: .6, shadowSpan: .5, groundColor: 0x9a8a68, zoneR: 2,
@@ -23,7 +23,8 @@ const ra = new RA({
   help: "<b>Tell the falcon</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieto · 🌿 <b>free</b> / libre<br>🪽 <b>wings</b> / alas · 🕊️ <b>fly</b> / vuela · 🎯 <b>lure</b> / señuelo<br>🔊 <b>speak</b> / habla<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🎯 you choose where to put the lure: tap the button and then the floor. To fly it needs space: better in the yard or a big room.</small>",
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('halcon.glb').then(g => { hawkG = g })]);
+ra.cfg.ready = Promise.all([ra.load('halcon.glb').then(g => { hawkG = g }), ra.load('senuelo.glb').then(g => { lureG = g })]);
+let lureG = null;
 
 function onPlace(p, yaw) {
   hawk = ra.creature(hawkG, {walkSpeed: .2, walk: 'Quieta', turn: 2.5, accel: 1, wander: 0, nose: .2, rad: .15});
@@ -68,21 +69,14 @@ function flyStep(dt) {
 }
 
 // ---------- buttons ----------
-function wings() { if (busy) return; busy = ra.busy = true; ra.play('kak', .5); hawk.act('Alas', 3, () => { hawk.hold('Quieta'); free() }, [], .3);
+function wings() { if (busy) return; busy = ra.busy = true; ra.play('kak', .5); ra.play('aleteo', .8); hawk.act('Alas', 3, () => { hawk.hold('Quieta'); free() }, [], .3);
   say("🪽 It opens its wings! They're long and pointed, like the wings of a fast plane.") }
 function flyAround() {
   if (busy) return; busy = ra.busy = true; const c = ra.zoneCenter ? ra.zoneCenter() : hawk.home;
   say("🕊️ Let's fly! See how it flaps its wings and then glides without moving them.");
   takeOff(() => circle(c, 1.3, 1.6, 12, () => { say("🦅 Now it comes down to land… feet first."); land(c.clone().add(new THREE.Vector3(rnd(-.4, .4), 0, rnd(-.4, .4))), () => { free(); say("🦅 It landed! Falcons live on every continent except Antarctica.") }) }));
 }
-function makeLure() {
-  const g = new THREE.Group(); const lea = new THREE.MeshStandardMaterial({color: 0x6b4426, roughness: .8});
-  const body = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 10), lea); body.scale.set(1, .45, 1.4); body.position.y = .032; body.castShadow = true; g.add(body);
-  const meat = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), new THREE.MeshStandardMaterial({color: 0xa3302a, roughness: .5})); meat.scale.set(1.4, .6, 1); meat.position.set(0, .06, .02); g.add(meat);
-  const fm = new THREE.MeshStandardMaterial({color: 0x8d8d8d, roughness: .7, side: THREE.DoubleSide});
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.13, .05), fm); w.position.set(s * .1, .04, -.01); w.rotation.set(-Math.PI / 2 + .2, 0, s * .25); w.castShadow = true; g.add(w) }
-  return g;
-}
+function makeLure() { return ra.prop(lureG) }   // real falconry lure (Meshy): leather pad with wings and meat
 function lureAt(p) {
   if (busy) return; if (lure) ra.world.remove(lure); lure = makeLure(); lure.position.copy(p); lure.rotation.y = rnd(0, 6.28); ra.world.add(lure);
   busy = ra.busy = true; say("🎯 The lure! Falconers use it to train falcons. First it climbs very high…");
@@ -106,6 +100,7 @@ function call() { ra.play('kak', 1); say("🔊 Kak-kak-kak! That's the peregrine
 
 function onFreeTap(p) { if (hawk && !busy && hawk.yOff === 0) { const l = hawk.obj.worldToLocal(ra.world.localToWorld(p.clone())); if (Math.hypot(l.x, l.z) < .3) return wings() } }
 function update(dt) {
+  if (hawk) { if (fl && hawk.curName === 'Volar') ra.playLoop('alas', .7); else ra.stop('alas') }   // wing beats only while flapping (silent when gliding)
   if (!hawk || busy || !hawk.freeFly) return;
   if ((nextTrip -= dt) < 0) flyAround();   // free mode: he takes a short flight around the play zone from time to time
 }

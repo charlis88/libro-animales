@@ -1,7 +1,7 @@
 // Murciélago abejorro en realidad aumentada: uno de los mamíferos más pequeños del mundo.
 // Cuelga de cabeza de su rama, sale a cazar mosquitos "viendo" con su eco, se estira y vuelve a colgarse.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {flyer, rings} from '../ra-comun/vuelo.js?v=1797268984';
 
 let bat = null, batG = null, perch = null, busy = false, F = null, R = null, night = null, bugs = [], caught = 0, nextT = 15;
 const say = t => ra.msg(t);
@@ -12,7 +12,7 @@ const ra = new RA({
   emoji: '🦇', title: 'Murciélago abejorro', theName: 'al murciélago',
   intro: 'Pon en tu cuarto al murciélago abejorro, ¡pesa lo mismo que una moneda! Míralo colgado de cabeza, suelta mosquitos para que los cace con su eco y apaga la luz con la noche.',
   placeText: '¡Listo! Toca el piso donde quieres poner la rama del murciélago',
-  sounds: {eco: 'eco.mp3', caza: 'caza.mp3', chillido: 'cria.mp3'},
+  sounds: {eco: 'eco.mp3', caza: 'caza.mp3', chillido: 'cria.mp3', aleteo: '../ra-comun/snd/aleteo2.mp3'},
   usdz: 'murcielago.usdz', qlimg: 'murcielago-ql.jpg',
   sizes: {'Grande': BIG, 'Tamaño real': 1, 'Gigante': 10},
   sizeMsg: {'Grande': '🔍 Grande, para verlo bien.', 'Gigante': '😮 ¡Gigante! Mira su nariz de cerdito y sus orejas grandes.'},
@@ -29,29 +29,27 @@ const ra = new RA({
   help: '<b>Dile al murciélago</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>🦟 <b>mosquitos</b> / bugs · 📡 <b>eco</b> / echo · 🦇 <b>vuela</b> / fly<br>🌙 <b>noche</b> / night · 🙆 <b>estírate</b> / stretch<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Si tocas al murciélago, ¡se estira! 📏 cambia el tamaño.</small>',
   onPlace, onButton, onFreeTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('murcielago.glb').then(g => { batG = g })]);
+ra.cfg.ready = Promise.all([ra.load('murcielago.glb').then(g => { batG = g }), ra.load('rama.glb').then(g => { ramaG = g }), ra.load('mosquito.glb').then(g => { mosqG = g })]);
+let ramaG = null, mosqG = null;
 const H = m => m / ra.k;
 
 // ---------- the perch: a dry branch on a stone, like the roof of its cave ----------
-function makePerch(top) {
-  const g = new THREE.Group(); const bark = new THREE.MeshStandardMaterial({color: 0x5b4632, roughness: .95});
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-.01, 0, -.02), new THREE.Vector3(.005, top * .45, -.025), new THREE.Vector3(-.005, top * .85, -.02), new THREE.Vector3(.01, top, .005), new THREE.Vector3(.008, top - .004, .07)]);
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, .0045, 8), bark));
-  const twig = new THREE.CatmullRomCurve3([new THREE.Vector3(.005, top * .7, -.022), new THREE.Vector3(-.03, top * .78, -.03), new THREE.Vector3(-.05, top * .8, -.02)]);
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(twig, 12, .002, 6), bark));
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.025, 1), new THREE.MeshStandardMaterial({color: 0x8d8579, roughness: 1})); rock.scale.set(1.3, .5, 1.1); rock.position.y = .006; g.add(rock);
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); return g;
+function makePerch(top) {   // real dead branch on a rock (Meshy); the bat hangs under its highest point
+  const g = ra.prop(ramaG); g.scale.set(top * .45, top, top * .45); g.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), best = new THREE.Vector3(0, -1, 0);
+  g.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (v.y > best.y) best.copy(v) } });
+  g.userData.top = best; return g;
 }
 let HANG;   // world-local point where the feet grip
 function onPlace(p, yaw) {
   ra.setScale(BIG); const top = H(1.15);
   perch = makePerch(top); perch.position.copy(p); perch.rotation.y = yaw; ra.world.add(perch);
-  HANG = new THREE.Vector3(.009, top - .006, .045).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(p);
+  const tp = perch.userData.top; HANG = new THREE.Vector3(tp.x, tp.y - .004 * top, tp.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(p);
   bat = ra.creature(batG, {walkSpeed: .1, walk: 'Colgado', idle: 'Colgado', turn: 3, accel: 1, wander: 0, nose: .02, rad: .03, ds: .1});
   bat.pos.copy(HANG).setY(0); bat.yaw = yaw + Math.PI / 2; bat.home = bat.pos.clone(); ra.world.add(bat.obj); bat.set('hang'); bat.to('Colgado', 0);
   bat.yOff = HANG.y - FEET; ra.setScale(BIG);
   F = flyer(ra, bat, {speed: .5, accel: 3, turn: 5, minY: .03, near: .006, bank: 1, pitch: .6}); R = rings(ra, 0x9fe8ff);
-  bat.custom = dt => { if (bat.state === 'fly') F.update(dt) };
+  bat.custom = dt => { if (bat.state === 'fly') { F.update(dt); ra.playLoop('aleteo', .5, 1.6) } else ra.stop('aleteo') };
   say('🦇 ¡Un murciélago abejorro! Duerme de día colgado de cabeza en las cuevas de Tailandia. Pesa 2 gramos: ¡lo mismo que un clip!');
 }
 const free = () => { busy = ra.busy = false; nextT = rnd(18, 28) };
@@ -85,14 +83,7 @@ function echoBtn() {
   echo(); say('📡 ¡Eco! Lanza chillidos muy agudos y escucha cómo rebotan: así "ve" en la oscuridad. Los humanos casi no podemos oírlos.');
 }
 // ---------- mosquitoes: tiny bugs buzzing around; he hunts them one by one with his echo ----------
-function makeBug() {
-  const g = new THREE.Group(); const dark = new THREE.MeshStandardMaterial({color: 0x2a2520, roughness: .6});
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(.0008, .0005, .006, 5), dark); b.rotation.x = Math.PI / 2; g.add(b);
-  const wm = new THREE.MeshBasicMaterial({color: 0xdfe8ee, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false});
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.004, .0015), wm); w.position.set(s * .002, .0005, 0); g.add(w); g.userData['w' + s] = w }
-  for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.0002, .0002, .005, 3), dark); l.position.set((i % 2 ? 1 : -1) * .0015, -.0018, (i / 2 | 0) * .0015 - .0015); l.rotation.z = (i % 2 ? 1 : -1) * .7; g.add(l) }
-  g.scale.setScalar(1.6); return g;
-}
+function makeBug() { const g = ra.prop(mosqG, false); g.scale.setScalar(.0096); return g }   // real mosquito (Meshy)
 function releaseBugs() {
   if (busy) return; busy = ra.busy = true; caught = 0;
   bugs.forEach(b => ra.world.remove(b)); bugs = [];
@@ -114,7 +105,7 @@ function hunt() {
 function bugsStep(dt) {
   for (const b of bugs) { if (!b.parent) continue; const u = b.userData; u.ph += dt;
     const t = u.ph; b.position.set(u.home.x + Math.sin(t * 1.3) * .03 + Math.sin(t * 3.1) * .008, u.home.y + Math.sin(t * 1.7) * .02, u.home.z + Math.cos(t * 1.1) * .03);
-    b.rotation.y = t * 1.3; const f = Math.sin(t * 90) * .8; u['w-1'].rotation.z = f; u['w1'].rotation.z = -f;
+    b.rotation.y = t * 1.3; b.rotation.z = Math.sin(t * 60) * .06;   // buzzing wobble
   }
 }
 // ---------- stretch ----------

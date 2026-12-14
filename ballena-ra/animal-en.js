@@ -1,8 +1,8 @@
 // Ballena azul y su cría en realidad aumentada: el animal más grande que ha existido nada por el aire como en el mar.
 // La cría nada siempre a su lado y mama junto a su barriga; la mamá canta, sopla agua y come kril.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797268454';
-import {sea} from '../ra-comun/mar.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {flyer, rings} from '../ra-comun/vuelo.js?v=1797268984';
+import {sea} from '../ra-comun/mar.js?v=1797268984';
 
 let mom = null, momG = null, calf = null, calfG = null, busy = false, F = null, FC = null, S = null, R = null, deep = false, nursing = false, chub = 1, spray = null, krill = null;
 const say = t => ra.msg(t);
@@ -13,7 +13,8 @@ const ra = new RA({
   emoji: '🐋', title: "Blue whale", theName: "the blue whale",
   intro: "The blue whale is the biggest animal that has ever lived. Put her and her calf swimming through the air of your room or yard: the calf drinks milk, mom sings, blows water and eats krill.",
   placeText: "Ready! Tap the floor where you want the whales to appear",
-  sounds: {mar: 'mar.mp3', canto: 'song.mp3', cria: 'calf.mp3', soplido: 'soplido.mp3'},
+  sounds: {mar: 'mar.mp3', canto: 'song.mp3', cria: 'calf.mp3', soplido: 'soplido.mp3', nado: '../ra-comun/snd/nado.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'nado', who: () => mom, spd: () => F ? F.speedNow() : 0, ws: 1.2, vol: .5}],
   usdz: 'ballena.usdz', qlimg: 'ballena-ql.jpg',
   sizes: {"Small": SMALL, "Medium": .2, "Real size": 1},
   sizeMsg: {"Small": "🐋 Small, so it fits in the house.", "Medium": "🐋 Medium: 5 meters (16 feet). And it's still small!"},
@@ -59,9 +60,9 @@ const free = () => { busy = ra.busy = false };
 function nurse() {
   if (busy) return; busy = ra.busy = true; F.to(F.pos().add(mom.fwd().multiplyScalar(6)), null, {speed: .6}); nursing = true;
   say("🍼 Milk time! The calf moves next to its mom's belly…");
-  later(5, () => { ra.play('cria', .8); milk(); say("🍼 It's drinking milk! Whale milk is as thick as toothpaste, so it doesn't get lost in the water.") });
+  later(5, () => { ra.play('cria', .8); ra.playLoop('mamar', .5); milk(); say("🍼 It's drinking milk! Whale milk is as thick as toothpaste, so it doesn't get lost in the water.") });
   later(10, () => { milk(); say("😋 The calf drinks hundreds of liters (gallons) of milk a day and gains about 90 kilos (200 pounds) a day!") });
-  later(15, () => { nursing = false; chub = Math.min(1.18, chub + .06); calf.obj.scale.set(chub, chub, 1 + (chub - 1) * .4); free(); ra.play('cria', .6); say("🐳 What a full tummy! Look: it's a little chubbier now.") });
+  later(15, () => { ra.stop('mamar'); nursing = false; chub = Math.min(1.18, chub + .06); calf.obj.scale.set(chub, chub, 1 + (chub - 1) * .4); free(); ra.play('cria', .6); say("🐳 What a full tummy! Look: it's a little chubbier now.") });
 }
 function milk() {
   const p = mom.local(NURSE.x - 1, mom.yOff + 1, NURSE.z + 1.5); const N = 60, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) pos.set([p.x + rnd(-.5, .5), p.y + rnd(-.5, .5), p.z + rnd(-.5, .5)], i * 3);

@@ -1,7 +1,7 @@
 // Pulpo en realidad aumentada: cambia de color para camuflarse, atrapa un cangrejo con sus brazos
 // y suelta su tinta para escapar como un cohete. Con burbujas y rayos de luz, como en el fondo del mar.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
-import {sea} from '../ra-comun/mar.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {sea} from '../ra-comun/mar.js?v=1797268984';
 
 let octo = null, octoG = null, crabG = null, crab = null, busy = false, S = null, inks = [], ci = 0, deep = false;
 const say = t => ra.msg(t);
@@ -19,7 +19,7 @@ const ra = new RA({
   emoji: '🐙', title: "Octopus", theName: "the octopus",
   intro: "Put an octopus on the floor of your room as if it were the bottom of the sea. Watch it change color, give it a crab to catch with its arms, and make it squirt its ink to escape.",
   placeText: "Ready! Tap the floor where you want the octopus to appear",
-  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3'},
+  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3', pinzas: '../ra-comun/snd/pinzas.mp3'},
   usdz: 'pulpo.usdz', qlimg: 'pulpo-ql.jpg',
   sizes: {"Real size": 1, "Big": 2.5},
   sizeMsg: {"Big": "🔍 Big, so you can see its suckers."},
@@ -66,7 +66,7 @@ function crabAt(p) {
   busy = ra.busy = true; octo.free = false; say("🦀 A crab! It's the octopus's favorite food. Look how it walks sideways…");
   later(2.5, () => { tintTo(0xc9b38a, .8); say("🐙 The octopus turns the color of the sand so the crab can't see it… and creeps closer slowly.");
     octo.approach(crab.position, .25, () => {
-      crab.userData.alive = false; octo.act('Atrapar', 2, () => {
+      crab.userData.alive = false; ra.play('pinzas', .9); octo.act('Atrapar', 2, () => {
         octo.act('Quieta', 3, () => { tintTo(0xb5523b, 0); free(); rest(); say("😋 It ate it! It cracks the shell with its hard beak, like a parrot's, which is in the middle of its arms.") }, [], .4);
       }, [[1.1, () => { crab.userData.hide = true; tintTo(0x8c1d12, .6) }]], .2);
       say("💥 It caught it! It wraps it in its arms and its suckers hold on tight.");

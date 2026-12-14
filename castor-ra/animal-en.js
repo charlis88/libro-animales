@@ -1,5 +1,5 @@
 // Castor en realidad aumentada: roe un árbol hasta tumbarlo, golpe de cola, las crías maman a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let mom = null, momG = null, kitG = null, treeG = null, busy = false, kits = [], tree = null, chips = [];
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🦫', title: "Real-size beaver", theName: "the beaver",
   intro: "Put a mother beaver and her kits in your room or yard. Give her a tree and watch her gnaw it until it falls, make her slap her tail, and let the kits drink milk.",
   placeText: "Ready! Tap the floor where you want the beaver to appear",
-  sounds: {gnaw: 'gnawS.mp3', slap: 'slap.mp3', kits: 'kits.mp3', call: 'beaver.mp3', fall: 'fall.mp3'},
+  sounds: {gnaw: 'gnawS.mp3', slap: 'slap.mp3', kits: 'kits.mp3', call: 'beaver.mp3', fall: 'fall.mp3', pasos: '../ra-comun/snd/pasos2.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .25}],
   usdz: 'castor.usdz', qlimg: 'castor-ql.jpg',
   sizes: {"Real size": 1, "Giant": 2},
   sizeMsg: {"Giant": "🔍 Giant beaver! Look closely at her orange teeth."},
@@ -92,7 +93,7 @@ function nurse() {
     mom.hold('Sentada'); let n = 0;
     kits.forEach((k, i) => {
       k.goto(mom.local(i ? -.14 : .14, 0, .30), () => k.turnTo(mom.local(0, 0, -.2), () => {
-        k.act('Mamar', 10, () => { kitBeside(k); if (++n === kits.length) { mom.act('Pararse', 1.0, () => { mom.to('Quieta', .4); free(); rest(mom) }, [], .3);
+        if (!i) ra.playLoop('mamar', .45); k.act('Mamar', 10, () => { kitBeside(k); if (++n === kits.length) { ra.stop('mamar'); mom.act('Pararse', 1.0, () => { mom.to('Quieta', .4); free(); rest(mom) }, [], .3);
           say("🦫 Full little tummies! The kits stay with their family for two years, helping to build the house.") } });
         if (i === 0) { ra.play('kits', .7); say("🍼 They're drinking milk! Beaver kits are born with fur and with their eyes open… and they swim from the very first day!") }
       }), {dist: .06});

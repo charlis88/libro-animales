@@ -1,5 +1,5 @@
 // Mono aullador en realidad aumentada: cambur, aullido, colgarse de la cola en una rama, bebé en la espalda que mama.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let mom = null, baby = null, momG, babyG, bananaG, ramaG;
 let banana = null, stand = null, busy = false, babyOn = 'floor', hanging = false;
@@ -10,7 +10,8 @@ const ra = new RA({
   emoji: '🐒', title: 'Mono aullador de tamaño real', theName: 'al mono aullador',
   intro: 'Pon a la mamá mono aullador con su bebé en tu cuarto. Dale un cambur, ponle una rama para que se cuelgue de la cola y escucha su aullido.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca la mona',
-  sounds: {howl: 'howl.mp3', howlLong: 'howlLong.mp3', crunch: 'mordisco.mp3'},
+  sounds: {howl: 'howl.mp3', howlLong: 'howlLong.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos2.mp3', hojas: '../ra-comun/snd/hojas.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .25}],
   usdz: 'mono.usdz', qlimg: 'mono-ql.jpg',
   viewDist: 2.2, viewH: .6, groundColor: 0x6f8f4a,
   buttons: [
@@ -87,7 +88,7 @@ function hang() {
   mom.goto(spot.clone().addScaledVector(dir, -.3), () => {
     mom.yaw = Math.atan2(dir.x, dir.z);
     mom.act('Salto', 1.0, () => {
-      mom.pos.copy(spot); mom.yaw = Math.atan2(dir.x, dir.z); hanging = true; mom.free = false; mom.hold('Colgar'); mom.to('Colgar', .25);
+      mom.pos.copy(spot); mom.yaw = Math.atan2(dir.x, dir.z); hanging = true; mom.free = false; mom.hold('Colgar'); mom.to('Colgar', .25); ra.play('hojas', .8);
       busy = ra.busy = false; ra.play('howl', .5);
       say('🐒 ¡Se cuelga de la cola! Su cola es como una quinta mano: con ella se agarra de las ramas.');
     });
@@ -110,7 +111,7 @@ function nurse() {
     babyOn = 'nurse'; baby.pos.copy(mom.local(NURSE.x, 0, NURSE.z)); baby.yaw = mom.yaw + Math.PI; babyUpright(true);
     baby.obj.position.set(baby.pos.x, baby.yOff, baby.pos.z); baby.obj.rotation.y = baby.yaw; baby.to('Mamar', .3);
     say('🍼 Se para y se abraza a la barriga de su mamá para tomar leche. Los bebés toman leche casi un año.');
-    mom.act('Sentado', 9, () => { babyUpright(false); baby.pos.copy(mom.local(.38, 0, .1)); baby.yaw = mom.yaw; babyFloor(false); busy = ra.busy = false; mom.free = true; mom.idle(); say('🐒 ¡Barriga llena! En la selva el bebé viaja agarrado a su mamá, pero aquí se queda a su lado.') });
+    ra.playLoop('mamar', .5); mom.act('Sentado', 9, () => { ra.stop('mamar'); babyUpright(false); baby.pos.copy(mom.local(.38, 0, .1)); baby.yaw = mom.yaw; babyFloor(false); busy = ra.busy = false; mom.free = true; mom.idle(); say('🐒 ¡Barriga llena! En la selva el bebé viaja agarrado a su mamá, pero aquí se queda a su lado.') });
   }, {dist: .12});
 }
 

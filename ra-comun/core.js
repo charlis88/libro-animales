@@ -114,7 +114,7 @@ export class RA {
     for (const st of this.cfg.steps || []) {
       const c = st.who ? st.who() : this.creatures[0]; const a = this.SND[st.snd], ar = st.run && this.SND[st.run.snd];
       if (!a) continue; a.loop = true; if (ar) ar.loop = true;
-      const ws = c ? c.o.walkSpeed : 1, sp = c && c.obj.visible && !(c.yOff > .05 * (c.ds || 1)) ? Math.abs(c.speed) : 0;
+      const ws = st.ws ?? (c ? c.o.walkSpeed : 1), sp = !c || !c.obj.visible ? 0 : st.spd ? st.spd() : (st.air || !(c.yOff > .05 * (c.ds || 1))) ? Math.abs(c.speed) : 0;   // spd(): own speed (flyer/swimmer); air: count it off the floor too
       const running = ar && sp > ws * 1.8, on = sp > ws * .25;
       for (const [el, want, v] of [[a, on && !running, st.vol ?? .5], [ar, on && running, (st.run || {}).vol ?? .6]]) { if (!el) continue;
         if (want) { el.volume = Math.min(1, v); el.playbackRate = Math.min(1.6, Math.max(.75, sp / (running ? ws * 2.5 : ws))); if (el.paused) el.play().catch(() => {}) }

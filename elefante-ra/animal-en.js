@@ -1,7 +1,7 @@
 // Elefante africano en realidad aumentada: maní, balde de agua, ducha con la trompa, bebé que mama.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
-let mom = null, baby = null, momG = null, babyG = null;
+let mom = null, baby = null, momG = null, babyG = null, maniG = null, baldeG = null;
 let pile = null, bucket = null, water = 1, busy = false;
 const say = t => ra.msg(t);
 
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐘', title: "Real-size elephant", theName: "the elephant",
   intro: "Put the mother elephant and her baby in your yard or your room. Give her peanuts, set down a bucket of water so she can drink or take a shower, and let the baby drink milk.",
   placeText: "Ready! Tap the floor where you want the elephant to appear",
-  sounds: {barrito: 'barrito.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3'},
+  sounds: {barrito: 'barrito.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos.mp3', pasos2: '../ra-comun/snd/pasos2.mp3', beber: '../ra-comun/snd/beber.mp3', ducha: '../ra-comun/snd/ducha.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .7}, {snd: 'pasos2', who: () => baby, vol: .35}],
   usdz: 'elefante.usdz', qlimg: 'elefante-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.45},
   realText: "🐘 She's almost 3 meters (10 feet) tall! It's the biggest land animal in the world.",
@@ -34,32 +35,14 @@ const ra = new RA({
 ra.cfg.ready = Promise.all([
   ra.load('elefante.glb').then(g => { momG = g }),
   ra.load('elefante_bebe.glb').then(g => { babyG = g }),
+  ra.load('mani.glb').then(g => { maniG = g }),
+  ra.load('balde.glb').then(g => { baldeG = g }),
 ]);
 
-// ---------- props made in code ----------
-function makePeanut() {
-  const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({color: 0xc9a46a, roughness: .9});
-  for (const z of [-.016, .016]) { const s = new THREE.Mesh(new THREE.SphereGeometry(.019, 12, 9), m); s.scale.set(1, .95, 1.15); s.position.z = z; s.castShadow = true; g.add(s) }
-  const w = new THREE.Mesh(new THREE.SphereGeometry(.015, 10, 8), m); w.scale.set(1, .9, 1.3); g.add(w); return g
-}
-function makePile() {
-  const g = new THREE.Group(); g.userData.nuts = [];
-  for (let i = 0; i < 18; i++) { const n = makePeanut(); const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * .13;
-    n.position.set(Math.cos(a) * r, .018 + (r < .06 ? .03 * Math.random() : 0), Math.sin(a) * r); n.rotation.set(rnd(-.5, .5), rnd(0, 6.28), rnd(-.4, .4)); g.add(n); g.userData.nuts.push(n) }
-  return g
-}
-function makeBucket() {
-  const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({color: 0xb8bfc6, metalness: .75, roughness: .35, side: THREE.DoubleSide});
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(.26, .2, .38, 36, 1, true), metal); body.position.y = .19; body.castShadow = true; g.add(body);
-  const bot = new THREE.Mesh(new THREE.CircleGeometry(.2, 32).rotateX(-Math.PI / 2), metal); bot.position.y = .004; g.add(bot);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(.26, .012, 8, 40).rotateX(Math.PI / 2), metal); rim.position.y = .38; g.add(rim);
-  for (const y of [.12, .26]) { const rib = new THREE.Mesh(new THREE.TorusGeometry(.2 + y * .158, .006, 6, 40).rotateX(Math.PI / 2), metal); rib.position.y = y; g.add(rib) }
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(.26, .008, 6, 30, Math.PI), metal); handle.position.y = .38; handle.rotation.y = Math.PI / 2; handle.rotation.z = 0; g.add(handle);
-  const wat = new THREE.Mesh(new THREE.CircleGeometry(.245, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x3f8fb8, roughness: .1, metalness: .1, transparent: true, opacity: .85}));
-  wat.position.y = .34; g.add(wat); g.userData.water = wat; return g
-}
-function setWater(v) { water = Math.max(0, v); if (bucket) { const w = bucket.userData.water; w.position.y = .02 + .32 * water; w.scale.setScalar(.8 + .2 * water); w.visible = water > .02 } }
+// ---------- props: real 3D models (Meshy) ----------
+function makePile() { const g = new THREE.Group(); const m = ra.prop(maniG); g.add(m); g.userData.m = m; g.userData.left = 3; return g }   // 3 trunkfuls
+function makeBucket() { return ra.prop(baldeG) }   // galvanized bucket, water inside the model
+function setWater(v) { water = Math.max(0, v) }
 
 // water spray particles
 const N = 360; const sprayPos = new Float32Array(N * 3), sprayVel = new Float32Array(N * 3), sprayLife = new Float32Array(N);
@@ -105,11 +88,11 @@ function pickOnce(n) {
   let carried = null;
   if (n === 0) say("🐘 She uses the tip of her trunk like a finger to pick up the peanuts.");
   mom.act('Recoger', 4.8, () => {
-    if (pile && pile.userData.nuts.length) pickOnce(n + 1);
+    if (pile && pile.userData.left > 0) pickOnce(n + 1);
     else { if (pile) { ra.world.remove(pile); pile = null } busy = ra.busy = false; say("😋 She ate all the peanuts! Her trunk has more than 40,000 muscles."); giveRest(mom) }
   }, [
-    [1.15, () => { const nuts = pile?.userData.nuts; if (!nuts?.length) return; carried = new THREE.Group(); for (let i = 0; i < 6 && nuts.length; i++) { const nut = nuts.pop(); pile.remove(nut); nut.position.set(rnd(-.03, .03), 0, rnd(-.03, .03)); carried.add(nut) }
-      ra.world.add(carried); carried.userData.f = attach(ra, carried, mom, 'tr5', new THREE.Vector3(0, -.04, .02)) }],
+    [1.15, () => { if (!pile || pile.userData.left <= 0) return; pile.userData.left--; const k = pile.userData.left / 3; pile.userData.m.scale.set(.55 + .45 * k, .3 + .7 * k, .55 + .45 * k); if (!pile.userData.left) pile.visible = false;
+      carried = ra.prop(maniG); carried.scale.setScalar(.28); ra.world.add(carried); carried.userData.f = attach(ra, carried, mom, 'tr5', new THREE.Vector3(0, -.04, .02)) }],
     [2.9, () => { if (carried) { detach(ra, carried.userData.f); ra.world.remove(carried); carried = null } ra.play('crunch', .9) }],
     [3.4, () => ra.play('crunch', .7)],
   ]);
@@ -121,7 +104,7 @@ function drink(after) {
   mom.approach(bucket.position, 2.06, () => {
     say("💧 She sucks the water up with her trunk and then pours it into her mouth. An elephant drinks up to 200 liters (50 gallons) a day!");
     mom.act('Beber', 6, () => { busy = ra.busy = false; if (after) after(); else giveRest(mom) }, [
-      [1.2, () => ra.play('splash', .35, 1.4)], [2.3, () => setWater(water - .3)], [4.2, () => ra.play('splash', .5, .8)]]);
+      [1.2, () => ra.play('beber', .8)], [2.3, () => setWater(water - .3)], [4.2, () => ra.play('splash', .5, .8)]]);
   });
 }
 function shower() {
@@ -130,8 +113,8 @@ function shower() {
   mom.approach(bucket.position, 2.06, () => {
     say("💦 Bath time! She sprays water on herself to cool off and protect her skin from the sun.");
     mom.act('Ducha', 6, () => { busy = ra.busy = false; giveRest(mom); say("😎 Nice and cool! Afterwards she throws dirt on herself like sunscreen.") }, [
-      [1.3, () => ra.play('splash', .3, 1.4)], [2.2, () => setWater(water - .35)],
-      [3.25, () => { emitting = 1.6; ra.play('splash', 1, 1) }], [4.0, () => ra.play('splash', .8, .9)]]);
+      [1.3, () => ra.play('beber', .6)], [2.2, () => setWater(water - .35)],
+      [3.25, () => { emitting = 1.6; ra.play('ducha', 1) }], [4.0, () => ra.play('splash', .8, .9)]]);
   });
 }
 function nurse() {
@@ -140,7 +123,7 @@ function nurse() {
   const spot = () => mom.local(1.05, 0, .3);
   baby.goto(spot(), () => { baby.turnTo(mom.local(0, 0, .3), () => {
     say("🍼 It's nursing! It curls its trunk up and drinks the milk with its mouth. It drinks about 10 liters (2.5 gallons) a day.");
-    baby.act('Mamar', 9, () => { busy = ra.busy = false; babyFollow(); mom.idle(); say("🐘 Full tummy! Baby elephants drink milk until they are 2 or 3 years old.") })
+    ra.playLoop('mamar', .7); baby.act('Mamar', 9, () => { ra.stop('mamar'); busy = ra.busy = false; babyFollow(); mom.idle(); say("🐘 Full tummy! Baby elephants drink milk until they are 2 or 3 years old.") })
   }) }, {dist: .12});
 }
 function trumpet() { if (busy) return; mom.act('Barrito', 3, () => giveRest(mom), [[.35, () => ra.play('barrito', 1)]]); say("📢 A trumpet call! That's how elephants talk to each other… and also through the ground, with their feet!") }
@@ -156,7 +139,7 @@ function onButton(id) {
 }
 function onTap(id, p) {
   if (id === 'mani') { if (pile) ra.world.remove(pile); pile = makePile(); pile.position.copy(p); ra.world.add(pile); feedPeanuts() }
-  else if (id === 'agua') { if (bucket) ra.world.remove(bucket); bucket = makeBucket(); bucket.position.copy(p); ra.world.add(bucket); setWater(1); drink() }
+  else if (id === 'agua') { if (bucket) ra.world.remove(bucket); bucket = makeBucket(); bucket.position.copy(p); bucket.rotation.y = rnd(0, 6.28); ra.world.add(bucket); setWater(1); drink() }
 }
 function command(c) {
   if (busy && !['stay', 'speak'].includes(c)) { say("🐘 She's busy! Wait a moment."); return }

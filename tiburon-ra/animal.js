@@ -1,9 +1,9 @@
 // Tiburón ballena en realidad aumentada: el pez más grande del mundo nada por el aire de tu cuarto
 // como si fuera el mar (burbujas, rayos de luz). Come plancton con la boca abierta, lo acompañan pececitos
 // y nada a tu lado sin peligro: es un gigante tranquilo.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
-import {flyer} from '../ra-comun/vuelo.js?v=1797268454';
-import {sea, school} from '../ra-comun/mar.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {flyer} from '../ra-comun/vuelo.js?v=1797268984';
+import {sea, school} from '../ra-comun/mar.js?v=1797268984';
 
 let shark = null, sharkG = null, fishG = null, busy = false, F = null, S = null, fish = null, plank = null, deep = false;
 const say = t => ra.msg(t);
@@ -14,7 +14,8 @@ const ra = new RA({
   emoji: '🦈', title: 'Tiburón ballena', theName: 'al tiburón ballena',
   intro: 'Convierte tu cuarto o tu patio en el mar: el tiburón ballena, el pez más grande del mundo, nada por el aire entre burbujas. Dale plancton, mira a los pececitos que lo acompañan y déjalo nadar a tu lado.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el tiburón ballena',
-  sounds: {mar: 'mar.mp3'},
+  sounds: {mar: 'mar.mp3', nado: '../ra-comun/snd/nado.mp3'},
+  steps: [{snd: 'nado', who: () => shark, spd: () => F ? F.speedNow() : 0, ws: .8, vol: .45}],
   usdz: 'tiburon.usdz', qlimg: 'tiburon-ql.jpg',
   sizes: {'Pequeño': SMALL, 'Mediano': .4, 'Tamaño real': 1},
   sizeMsg: {'Pequeño': '🦈 Pequeño, para que quepa en la casa.', 'Mediano': '🦈 Mediano: casi 5 metros.'},

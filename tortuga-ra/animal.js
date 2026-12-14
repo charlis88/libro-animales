@@ -1,6 +1,6 @@
 // Tortuga gigante de Galápagos en realidad aumentada: come tuna, se esconde en el caparazón (también si la tocas),
 // estira el cuello, y un nido de huevos que el niño ayuda a romper para que nazcan las tortuguitas.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let nestG = null, mom = null, momG = null, babyG = null, tunaG = null, busy = false, tuna = null, nest = null, eggs = [], babies = [], hatchReady = false;
 const say = t => ra.msg(t);
@@ -11,7 +11,8 @@ const ra = new RA({
   emoji: '🐢', title: 'Tortuga gigante de tamaño real', theName: 'a la tortuga gigante',
   intro: 'Pon una tortuga gigante de Galápagos en tu cuarto o en el patio. Dale tuna (hoja de cactus), tócala para que se esconda en su caparazón y ayuda a nacer a sus tortuguitas.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca la tortuga',
-  sounds: {grr: 'tortuga.mp3', hiss: 'siseo.mp3', crunch: 'mordisco.mp3'},
+  sounds: {grr: 'tortuga.mp3', hiss: 'siseo.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos2.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .3}],
   usdz: 'tortuga.usdz', qlimg: 'tortuga-ql.jpg',
   sizes: {'Tamaño real': 1, 'Tamaño casa': 0.5},
   realText: '🐢 ¡Mide casi 2 metros con el cuello estirado y pesa como 3 personas grandes!',

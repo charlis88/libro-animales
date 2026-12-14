@@ -1,5 +1,5 @@
 // Avestruz en realidad aumentada: nido con huevos que el niño ayuda a romper, polluelos, piedritas, carrera, baile de alas.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let dad = null, dadG = null, chickG = null, busy = false;
 let nestG = null, nest = null, eggs = [], chicks = [], pebbles = null, hatchReady = false;
@@ -10,7 +10,8 @@ const ra = new RA({
   emoji: '🪶', title: 'Avestruz de tamaño real', theName: 'al avestruz',
   intro: 'Pon al avestruz en el patio o en tu cuarto. Hazle un nido: él se sienta a empollar los huevos y luego tú ayudas a los polluelos a romper el cascarón. ¡Y mira qué rápido corre!',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el avestruz',
-  sounds: {boom: 'boom.mp3', pio: 'pollitos.mp3', crack: 'mordisco.mp3'},
+  sounds: {boom: 'boom.mp3', pio: 'pollitos.mp3', crack: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos2.mp3', carrera: '../ra-comun/snd/carrera.mp3', alas: '../ra-comun/snd/alas.mp3'},
+  steps: [{snd: 'pasos', who: () => dad, vol: .4, run: {snd: 'carrera', vol: .8}}],
   usdz: 'avestruz.usdz', qlimg: 'avestruz-ql.jpg',
   sizes: {'Tamaño real': 1, 'Tamaño casa': 0.55},
   realText: '🪶 ¡Mide casi 2 metros y medio! Es el ave más grande del mundo.',
@@ -157,7 +158,7 @@ function race() {
   let k = 0; const next = () => { if (k < pts.length) dad.goto(pts[k++], next, {run: true, dist: .6}); else { free(); rest(dad); say('💨 ¡Uf! El avestruz corre a 70 km por hora: es el ave más rápida en tierra. Cada paso mide hasta 5 metros.') } };
   next(); say('💨 ¡A correr! Mira cómo usa las alas para no caerse en las curvas.');
 }
-function wings() { if (busy) return; dad.act('Alas', 4, () => rest(dad)); say('🪶 ¡Abre las alas! Las usa para bailar, dar sombra a los polluelos y equilibrarse al correr.') }
+function wings() { if (busy) return; ra.play('alas', .8); dad.act('Alas', 4, () => rest(dad)); say('🪶 ¡Abre las alas! Las usa para bailar, dar sombra a los polluelos y equilibrarse al correr.') }
 function call() { if (busy && !hatchReady) return; dad.act('Llamada', 3, () => hatchReady ? dad.hold('Quieta') : rest(dad), [[.25, () => ra.play('boom', 1)]]); say('🔊 ¡Bum, bum! El avestruz macho llama inflando el cuello. Se oye como un rugido lejano.') }
 
 function onButton(id) {

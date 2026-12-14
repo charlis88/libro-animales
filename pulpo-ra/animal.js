@@ -1,7 +1,7 @@
 // Pulpo en realidad aumentada: cambia de color para camuflarse, atrapa un cangrejo con sus brazos
 // y suelta su tinta para escapar como un cohete. Con burbujas y rayos de luz, como en el fondo del mar.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
-import {sea} from '../ra-comun/mar.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {sea} from '../ra-comun/mar.js?v=1797268984';
 
 let octo = null, octoG = null, crabG = null, crab = null, busy = false, S = null, inks = [], ci = 0, deep = false;
 const say = t => ra.msg(t);
@@ -19,7 +19,7 @@ const ra = new RA({
   emoji: '🐙', title: 'Pulpo', theName: 'al pulpo',
   intro: 'Pon un pulpo en el piso de tu cuarto como si fuera el fondo del mar. Míralo cambiar de color, dale un cangrejo para que lo atrape con sus brazos y haz que suelte su tinta para escapar.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el pulpo',
-  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3'},
+  sounds: {mar: 'mar.mp3', chorro: 'splash.mp3', pinzas: '../ra-comun/snd/pinzas.mp3'},
   usdz: 'pulpo.usdz', qlimg: 'pulpo-ql.jpg',
   sizes: {'Tamaño real': 1, 'Grande': 2.5},
   sizeMsg: {'Grande': '🔍 Grande, para ver sus ventosas.'},
@@ -66,7 +66,7 @@ function crabAt(p) {
   busy = ra.busy = true; octo.free = false; say('🦀 ¡Un cangrejo! Es la comida favorita del pulpo. Mira cómo camina de lado…');
   later(2.5, () => { tintTo(0xc9b38a, .8); say('🐙 El pulpo se pone del color de la arena para que el cangrejo no lo vea… y se acerca despacito.');
     octo.approach(crab.position, .25, () => {
-      crab.userData.alive = false; octo.act('Atrapar', 2, () => {
+      crab.userData.alive = false; ra.play('pinzas', .9); octo.act('Atrapar', 2, () => {
         octo.act('Quieta', 3, () => { tintTo(0xb5523b, 0); free(); rest(); say('😋 ¡Se lo comió! Rompe la concha con su pico duro, como el de un loro, que tiene en el centro de sus brazos.') }, [], .4);
       }, [[1.1, () => { crab.userData.hide = true; tintTo(0x8c1d12, .6) }]], .2);
       say('💥 ¡Lo atrapó! Lo envuelve con sus brazos y sus ventosas lo sujetan fuerte.');

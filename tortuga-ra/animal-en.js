@@ -1,6 +1,6 @@
 // Tortuga gigante de Galápagos en realidad aumentada: come tuna, se esconde en el caparazón (también si la tocas),
 // estira el cuello, y un nido de huevos que el niño ayuda a romper para que nazcan las tortuguitas.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let nestG = null, mom = null, momG = null, babyG = null, tunaG = null, busy = false, tuna = null, nest = null, eggs = [], babies = [], hatchReady = false;
 const say = t => ra.msg(t);
@@ -11,7 +11,8 @@ const ra = new RA({
   emoji: '🐢', title: "Real-size giant tortoise", theName: "the giant tortoise",
   intro: "Put a Galápagos giant tortoise in your room or your yard. Give her a cactus pad, touch her so she hides in her shell, and help her baby tortoises hatch.",
   placeText: "Ready! Tap the floor where you want the tortoise to appear",
-  sounds: {grr: 'tortuga.mp3', hiss: 'siseo.mp3', crunch: 'mordisco.mp3'},
+  sounds: {grr: 'tortuga.mp3', hiss: 'siseo.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos2.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .3}],
   usdz: 'tortuga.usdz', qlimg: 'tortuga-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.5},
   realText: "🐢 She's almost 2 meters (6.5 feet) long with her neck stretched out, and she weighs as much as 3 big people!",

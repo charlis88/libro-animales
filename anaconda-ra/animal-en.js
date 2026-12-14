@@ -1,5 +1,5 @@
 // Anaconda verde en realidad aumentada: se enrosca, saca la lengua para "oler", ataca y se traga un pez entero, repta.
-import {RA, THREE, rnd, attach, detach} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, rnd, attach, detach} from '../ra-comun/core-en.js?v=1797268984';
 
 let snake = null, snakeG = null, fishG = null, busy = false, fish = null, tongue = null, coiled = false, flickT = 3;
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐍', title: "Real-size anaconda", theName: "the anaconda",
   intro: "Put a 5-meter (16-foot) green anaconda in your room or yard: the heaviest snake in the world! Watch her coil up, flick her tongue and swallow a fish whole.",
   placeText: "Ready! Tap the floor where you want the anaconda to appear",
-  sounds: {hiss: 'hiss_ana.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3'},
+  sounds: {hiss: 'hiss_ana.mp3', splash: 'splash.mp3', crunch: 'mordisco.mp3', reptar: '../ra-comun/snd/reptar.mp3'},
+  steps: [{snd: 'reptar', who: () => snake, vol: .5}],
   usdz: 'anaconda.usdz', qlimg: 'anaconda-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.45},
   realText: "🐍 She's 5 meters (16 feet) long! As long as a car, and she weighs as much as two big people.",

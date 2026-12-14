@@ -1,5 +1,5 @@
 // Cocodrilo de agua salada en realidad aumentada: boca abierta al sol, atrapa el pez, lleva una cría en la boca, bramido.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let mom = null, momG = null, babyG = null, fishG = null, busy = false, fish = null, babies = [];
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐊', title: "Real-size crocodile", theName: "the crocodile",
   intro: "Put the mother crocodile and her babies in your yard or your room. She's 4 meters (13 feet) long! See how she opens her mouth in the sun, how she catches a fish, and how she takes care of her babies.",
   placeText: "Ready! Tap the floor where you want the crocodile to appear",
-  sounds: {bram: 'bramido.mp3', crias: 'crias_coco.mp3', crunch: 'mordisco.mp3', splash: 'splash.mp3'},
+  sounds: {bram: 'bramido.mp3', crias: 'crias_coco.mp3', crunch: 'mordisco.mp3', splash: 'splash.mp3', reptar: '../ra-comun/snd/reptar.mp3'},
+  steps: [{snd: 'reptar', who: () => mom, vol: .5}],
   usdz: 'cocodrilo.usdz', qlimg: 'cocodrilo-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.4},
   realText: "🐊 4 meters (13 feet)! The saltwater crocodile is the biggest reptile in the world.",

@@ -1,5 +1,5 @@
 // Avestruz en realidad aumentada: nido con huevos que el niño ayuda a romper, polluelos, piedritas, carrera, baile de alas.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let dad = null, dadG = null, chickG = null, busy = false;
 let nestG = null, nest = null, eggs = [], chicks = [], pebbles = null, hatchReady = false;
@@ -10,7 +10,8 @@ const ra = new RA({
   emoji: '🪶', title: "Real-size ostrich", theName: "the ostrich",
   intro: "Put the ostrich in your yard or your room. Make a nest: he sits on the eggs to keep them warm and then you help the chicks break the shell. And see how fast he runs!",
   placeText: "Ready! Tap the floor where you want the ostrich to appear",
-  sounds: {boom: 'boom.mp3', pio: 'pollitos.mp3', crack: 'mordisco.mp3'},
+  sounds: {boom: 'boom.mp3', pio: 'pollitos.mp3', crack: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos2.mp3', carrera: '../ra-comun/snd/carrera.mp3', alas: '../ra-comun/snd/alas.mp3'},
+  steps: [{snd: 'pasos', who: () => dad, vol: .4, run: {snd: 'carrera', vol: .8}}],
   usdz: 'avestruz.usdz', qlimg: 'avestruz-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.55},
   realText: "🪶 He's almost 2.5 meters (8 feet) tall! It's the biggest bird in the world.",
@@ -157,7 +158,7 @@ function race() {
   let k = 0; const next = () => { if (k < pts.length) dad.goto(pts[k++], next, {run: true, dist: .6}); else { free(); rest(dad); say("💨 Whoosh! The ostrich runs 70 km (43 miles) per hour: it's the fastest bird on land. Each step is up to 5 meters (16 feet) long.") } };
   next(); say("💨 Let's run! See how he uses his wings to keep from falling on the turns.");
 }
-function wings() { if (busy) return; dad.act('Alas', 4, () => rest(dad)); say("🪶 He opens his wings! He uses them to dance, to shade the chicks and to keep his balance when he runs.") }
+function wings() { if (busy) return; ra.play('alas', .8); dad.act('Alas', 4, () => rest(dad)); say("🪶 He opens his wings! He uses them to dance, to shade the chicks and to keep his balance when he runs.") }
 function call() { if (busy && !hatchReady) return; dad.act('Llamada', 3, () => hatchReady ? dad.hold('Quieta') : rest(dad), [[.25, () => ra.play('boom', 1)]]); say("🔊 Boom, boom! The male ostrich calls by puffing up his neck. It sounds like a faraway roar.") }
 
 function onButton(id) {

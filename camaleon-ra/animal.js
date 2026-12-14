@@ -1,6 +1,6 @@
 // Camaleón en realidad aumentada: cambia al color que elijas, atrapa grillos con su lengua, sus ojos se mueven
 // cada uno por su lado y uno de ellos te sigue a ti.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let cham = null, chamG = null, cricketG = null, busy = false, cricket = null, tongue = null, palette = null;
 const say = t => ra.msg(t);
@@ -11,7 +11,7 @@ const ra = new RA({
   emoji: '🦎', title: 'Camaleón de tamaño real', theName: 'al camaleón',
   intro: 'Pon un camaleón de verdad en tu cuarto. Elige un color y mira cómo cambia, dale un grillo y verás su lengua súper rápida. ¡Fíjate en sus ojos: se mueven cada uno por su lado!',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca el camaleón',
-  sounds: {cri: 'grillo.mp3', hiss: 'siseo.mp3', crunch: 'mordisco.mp3'},
+  sounds: {cri: 'grillo.mp3', hiss: 'siseo.mp3', crunch: 'mordisco.mp3', lengua: '../ra-comun/snd/lengua.mp3'},
   usdz: 'camaleon.usdz', qlimg: 'camaleon-ql.jpg',
   sizes: {'Tamaño real': 1, 'Gigante': 4},
   sizeMsg: {'Gigante': '🔍 ¡Camaleón gigante! Así ves de cerca sus ojos y su lengua.'},
@@ -108,7 +108,7 @@ function dropCricket(p) {
 }
 function shoot() {
   const c = cricket; if (!c) { free(); return }
-  tongue = makeTongue(); ra.world.add(tongue); const mouth = () => cham.obj.localToWorld(MOUTH.clone()).applyMatrix4(ra.world.matrixWorld.clone().invert());
+  tongue = makeTongue(); ra.world.add(tongue); ra.play('lengua', .9); const mouth = () => cham.obj.localToWorld(MOUTH.clone()).applyMatrix4(ra.world.matrixWorld.clone().invert());
   let t = 0; const OUT = .09, HOLD = .06, BACK = .32; ra.play('crunch', .4, 2.2);
   say('💥 ¡ZAS! Su lengua sale más rápido que un parpadeo y el grillo se queda pegado.');
   const f = dt => {

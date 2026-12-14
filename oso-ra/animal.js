@@ -1,5 +1,5 @@
 // Oso polar en realidad aumentada: pescado, se para en dos patas, rueda en la nieve, el osezno mama a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
 
 let mom = null, cub = null, momG = null, cubG = null, fishG = null, busy = false, fish = null, snow = null;
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐻‍❄️', title: 'Oso polar de tamaño real', theName: 'al oso polar',
   intro: 'Pon a la mamá osa polar y a su osezno en tu cuarto o en el patio. Dale pescado, haz que se pare en dos patas, que ruede en la nieve y que el osezno tome leche.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezca la osa polar',
-  sounds: {grr: 'grunido.mp3', huff: 'resoplido.mp3', crunch: 'mordisco.mp3'},
+  sounds: {grr: 'grunido.mp3', huff: 'resoplido.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos.mp3', pasos2: '../ra-comun/snd/pasos2.mp3', nieve: '../ra-comun/snd/nieve.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .5}, {snd: 'pasos2', who: () => cub, vol: .25}],
   usdz: 'oso.usdz', qlimg: 'oso-ql.jpg',
   sizes: {'Tamaño real': 1, 'Tamaño casa': 0.5},
   realText: '🐻‍❄️ ¡Mide casi 2 metros de largo! Parada en dos patas es más alta que una puerta.',
@@ -67,7 +68,7 @@ function roll() {
   if (busy) return; busy = ra.busy = true; mom.free = false;
   if (snow) ra.world.remove(snow); snow = snowPatch(mom.pos); ra.world.add(snow); snow.userData.life = 14;
   say('❄️ ¡A rodar en la nieve! Así se limpia el pelaje… ¡y se divierte!');
-  mom.act('Lado', 1.2, () => mom.act('Rodar', 4, () => mom.act('Rodar', 4, () => mom.act('Lado', 1.5, () => { mom.to('Quieta', .9); free(); rest(mom);
+  ra.playLoop('nieve', .8); mom.act('Lado', 1.2, () => mom.act('Rodar', 4, () => mom.act('Rodar', 4, () => mom.act('Lado', 1.5, () => { ra.stop('nieve'); mom.to('Quieta', .9); free(); rest(mom);
     say('🐻‍❄️ ¿Sabías? Su pelo no es blanco: es transparente y hueco. ¡Y su piel es negra para guardar el calor del sol!') }, [], .6), [], .1), [], .5), [], .9);
 }
 function nurse() {
@@ -76,7 +77,7 @@ function nurse() {
     mom.hold('Lado');
     cub.goto(mom.local(.75, 0, -.1), () => cub.turnTo(mom.local(0, 0, -.1), () => {
       say('🍼 ¡Toma leche! La leche de osa polar es tan gordita como la crema: así el osezno crece fuerte contra el frío.');
-      cub.act('Mamar', 10, () => { mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say('🐻‍❄️ ¡Barriga llena! El osezno se queda con su mamá más de dos años.') });
+      ra.playLoop('mamar', .6); cub.act('Mamar', 10, () => { ra.stop('mamar'); mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say('🐻‍❄️ ¡Barriga llena! El osezno se queda con su mamá más de dos años.') });
     }), {dist: .15});
   }, [], .9);
 }

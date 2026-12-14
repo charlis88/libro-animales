@@ -1,5 +1,5 @@
 // Pingüino emperador en realidad aumentada: pescado, se desliza de panza en la nieve, el polluelo a su lado pide comida, llamada.
-import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797268454';
+import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797268984';
 
 let mom = null, chick = null, momG = null, chickG = null, fishG = null, busy = false, fish = null, snow = null, slide = null, sparks = [];
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐧', title: 'Pingüino emperador de tamaño real', theName: 'al pingüino emperador',
   intro: 'Pon a la mamá pingüino emperador y a su polluelo en tu cuarto o en el patio. Dale pescado, mira cómo se desliza de panza en la nieve y cómo alimenta a su polluelo.',
   placeText: '¡Listo! Toca el piso donde quieres que aparezcan los pingüinos',
-  sounds: {call: 'pinguino.mp3', call2: 'pinguino2.mp3', splash: 'splash.mp3'},
+  sounds: {call: 'pinguino.mp3', call2: 'pinguino2.mp3', splash: 'splash.mp3', pasos: '../ra-comun/snd/pasos2.mp3', nieve: '../ra-comun/snd/nieve.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .3}],
   usdz: 'pinguino.usdz', qlimg: 'pinguino-ql.jpg',
   sizes: {'Tamaño real': 1, 'Pequeño': 0.6},
   realText: '🐧 ¡Mide casi como un niño de 6 años: 1.15 metros! Es el pingüino más grande del mundo.',
@@ -69,7 +70,7 @@ function bellySlide(target) {
   const go = () => {
     const dir = mom.fwd(); if (snow) ra.world.remove(snow); snow = snowPatch(mom.pos, dir); ra.world.add(snow); snow.userData.life = 12;
     say('🛷 ¡Se tira de panza! Así se deslizan los pingüinos sobre el hielo: ¡más rápido que caminando y sin cansarse!');
-    mom.act('Echarse', 1, () => { mom.hold('Barriga'); slide = {t: 0, v: 1.4}; ra.play('splash', .25, 1.4) }, [], .3);
+    mom.act('Echarse', 1, () => { mom.hold('Barriga'); slide = {t: 0, v: 1.4}; ra.play('splash', .25, 1.4); ra.play('nieve', .8, 1.2) }, [], .3);
   };
   if (target) mom.turnTo(target, go); else go();
 }

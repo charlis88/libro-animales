@@ -1,5 +1,5 @@
 // Oso polar en realidad aumentada: pescado, se para en dos patas, rueda en la nieve, el osezno mama a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268454';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
 
 let mom = null, cub = null, momG = null, cubG = null, fishG = null, busy = false, fish = null, snow = null;
 const say = t => ra.msg(t);
@@ -9,7 +9,8 @@ const ra = new RA({
   emoji: '🐻‍❄️', title: "Real-size polar bear", theName: "the polar bear",
   intro: "Put the mother polar bear and her cub in your room or yard. Give her fish, make her stand on two legs, roll in the snow, and let the cub drink milk.",
   placeText: "Ready! Tap the floor where you want the polar bear to appear",
-  sounds: {grr: 'grunido.mp3', huff: 'resoplido.mp3', crunch: 'mordisco.mp3'},
+  sounds: {grr: 'grunido.mp3', huff: 'resoplido.mp3', crunch: 'mordisco.mp3', pasos: '../ra-comun/snd/pasos.mp3', pasos2: '../ra-comun/snd/pasos2.mp3', nieve: '../ra-comun/snd/nieve.mp3', mamar: '../ra-comun/snd/mamar.mp3'},
+  steps: [{snd: 'pasos', who: () => mom, vol: .5}, {snd: 'pasos2', who: () => cub, vol: .25}],
   usdz: 'oso.usdz', qlimg: 'oso-ql.jpg',
   sizes: {"Real size": 1, "House size": 0.5},
   realText: "🐻‍❄️ She's almost 2 meters (6.5 feet) long! Standing on two legs she's taller than a door.",
@@ -67,7 +68,7 @@ function roll() {
   if (busy) return; busy = ra.busy = true; mom.free = false;
   if (snow) ra.world.remove(snow); snow = snowPatch(mom.pos); ra.world.add(snow); snow.userData.life = 14;
   say("❄️ Let's roll in the snow! That's how she cleans her fur… and has fun!");
-  mom.act('Lado', 1.2, () => mom.act('Rodar', 4, () => mom.act('Rodar', 4, () => mom.act('Lado', 1.5, () => { mom.to('Quieta', .9); free(); rest(mom);
+  ra.playLoop('nieve', .8); mom.act('Lado', 1.2, () => mom.act('Rodar', 4, () => mom.act('Rodar', 4, () => mom.act('Lado', 1.5, () => { ra.stop('nieve'); mom.to('Quieta', .9); free(); rest(mom);
     say("🐻‍❄️ Did you know? Her fur isn't white: it's clear and hollow. And her skin is black to keep the sun's heat!") }, [], .6), [], .1), [], .5), [], .9);
 }
 function nurse() {
@@ -76,7 +77,7 @@ function nurse() {
     mom.hold('Lado');
     cub.goto(mom.local(.75, 0, -.1), () => cub.turnTo(mom.local(0, 0, -.1), () => {
       say("🍼 It's drinking milk! Polar bear milk is as rich as cream: that's how the cub grows strong against the cold.");
-      cub.act('Mamar', 10, () => { mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say("🐻‍❄️ Full tummy! The cub stays with its mom for more than two years.") });
+      ra.playLoop('mamar', .6); cub.act('Mamar', 10, () => { ra.stop('mamar'); mom.to('Quieta', .9); mom.idle(); free(); cubBeside(); say("🐻‍❄️ Full tummy! The cub stays with its mom for more than two years.") });
     }), {dist: .15});
   }, [], .9);
 }
