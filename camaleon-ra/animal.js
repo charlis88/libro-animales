@@ -1,6 +1,6 @@
 // Camaleón en realidad aumentada: cambia al color que elijas, atrapa grillos con su lengua, sus ojos se mueven
 // cada uno por su lado y uno de ellos te sigue a ti.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279042';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279196';
 import {palmMode} from '../ra-comun/palma.js';
 
 let cham = null, chamG = null, cricketG = null, busy = false, cricket = null, tongue = null, palette = null;
@@ -129,7 +129,7 @@ function lookAtMe() { eyeMode = 'me'; ra.msg('👀 ¡Ahora te mira con los DOS o
 function angry() { if (busy) return; busy = ra.busy = true; cham.free = false; ra.play('hiss', 1);
   const prev = TINT.u.uMix.value, col = TINT.u.uTint.value.clone(); TINT.col0 = col; TINT.col1 = new THREE.Color(0x3a2a20); TINT.from = prev; TINT.target = .7; TINT.t = 0;
   cham.act('Amenaza', 3, () => { TINT.col0 = TINT.u.uTint.value.clone(); TINT.col1 = col; TINT.from = TINT.u.uMix.value; TINT.target = prev; TINT.t = 0; free(); rest(cham) }, [], .3);
-  say('😠 ¡Se enoja! Se pone oscuro, se infla y abre la boca con un "¡ffff!" para parecer más grande.') }
+  say('😠 ¡Se enoja! Se pone oscuro, se infla y hace "¡ffff!" para parecer más grande.') }
 
 function update(dt) {
   if (TINT.t < 1) { TINT.t = Math.min(1, TINT.t + dt / 1.6); const e = TINT.t * TINT.t * (3 - 2 * TINT.t);

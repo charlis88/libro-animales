@@ -1,8 +1,8 @@
 // Ballena azul y su cría en realidad aumentada: el animal más grande que ha existido nada por el aire como en el mar.
 // La cría nada siempre a su lado y mama junto a su barriga; la mamá canta, sopla agua y come kril.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279042';
-import {flyer, rings, passOver} from '../ra-comun/vuelo.js?v=1797279042';
-import {sea} from '../ra-comun/mar.js?v=1797279042';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797279196';
+import {flyer, rings, passOver} from '../ra-comun/vuelo.js?v=1797279196';
+import {sea} from '../ra-comun/mar.js?v=1797279196';
 import {snoutOf} from '../ra-comun/leche.js?v=5';
 
 let mom = null, momG = null, calf = null, calfG = null, busy = false, F = null, FC = null, S = null, R = null, deep = false, nursing = false, chub = 1, spray = null, krill = null;
@@ -108,7 +108,7 @@ function eatKrill() {
   krill = new THREE.Points(g, new THREE.PointsMaterial({color: 0xff8a7a, size: .25 * ra.k, transparent: true, opacity: .9, depthWrite: false})); krill.frustumCulled = false; ra.world.add(krill);
   say('🦐 ¡Kril! Son camaroncitos de 5 cm. La ballena azul come ¡unas 4 toneladas al día!');
   F.to(c.clone().addScaledVector(mom.fwd(), -14).setY(mom.yOff), () => { mom.eating = true; mom.to('Comer', .5);
-    say('😮 ¡Abre la boca enorme! Su garganta se infla como un globo de agua, luego cuela el agua por sus barbas y se queda con el kril.');
+    say('😮 ¡Traga muchísima agua con kril! Su garganta se infla como un globo de agua, luego cuela el agua por sus barbas y se queda con el kril.');
     F.to(c.clone().addScaledVector(mom.fwd(), 14).setY(mom.yOff), () => { mom.eating = false; if (krill) { ra.world.remove(krill); krill = null } free(); say('😋 ¡Ñam! No tiene dientes: tiene barbas, como un cepillo gigante.') }, {speed: 2.5}) }, {speed: 2.5});
 }
 function krillStep(dt) {

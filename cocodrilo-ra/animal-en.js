@@ -1,5 +1,5 @@
-// Cocodrilo de agua salada en realidad aumentada: boca abierta al sol, atrapa el pez, lleva una cría en la boca, bramido.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797279042';
+// Cocodrilo de agua salada en realidad aumentada: toma el sol, atrapa el pez, lleva una cría en la boca, bramido.
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797279196';
 
 let mom = null, momG = null, babyG = null, fishG = null, busy = false, fish = null, babies = [];
 const say = t => ra.msg(t);
@@ -7,7 +7,7 @@ const SNOUT = 2.0, JAW_OFF = new THREE.Vector3(0, .035, .42);   // head tip ahea
 
 const ra = new RA({
   emoji: '🐊', title: "Real-size crocodile", theName: "the crocodile",
-  intro: "Put the mother crocodile and her babies in your yard or your room. She's 4 meters (13 feet) long! See how she opens her mouth in the sun, how she catches a fish, and how she takes care of her babies.",
+  intro: "Put the mother crocodile and her babies in the yard or in your room. She is 4 meters long! Watch how she suns herself, how she catches a fish and how she looks after her babies.",
   placeText: "Ready! Tap the floor where you want the crocodile to appear",
   sounds: {bram: 'bramido.mp3', crias: 'crias_coco.mp3', crunch: 'mordisco.mp3', splash: 'splash.mp3', reptar: '../ra-comun/snd/reptar.mp3'},
   steps: [{snd: 'reptar', who: () => mom, vol: .5}],
@@ -24,7 +24,7 @@ const ra = new RA({
     ['babies', ['crias', 'crías', 'bebes', 'bebés', 'hijos', 'babies', 'baby']],
     ['bellow', ['bramido', 'ruge', 'rugido', 'bellow', 'roar']],
   ],
-  help: "<b>Tell the crocodile</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieta · 🌿 <b>free</b> / libre<br>☀️ <b>open</b> / abre la boca · 🐟 <b>fish</b> / pez · 📢 <b>roar</b> / ruge<br>🐊 <b>babies</b> / crías · 🔊 <b>speak</b> / habla · 💨 <b>run</b> / corre<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🐟 you choose where to put the fish: tap the button and then the floor.</small>",
+  help: "<b>Tell the crocodile</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieta · 🌿 <b>free</b> / libre<br>☀️ <b>sun</b> / sol · 🐟 <b>fish</b> / pez · 📢 <b>roar</b> / ruge<br>🐊 <b>babies</b> / crías · 🔊 <b>speak</b> / habla · 💨 <b>run</b> / corre<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🐟 you choose where to put the fish: tap the button and then the floor.</small>",
   onPlace, onButton, onTap, command,
 });
 ra.cfg.ready = Promise.all([ra.load('cocodrilo.glb').then(g => { momG = g }), ra.load('cocodrilo_cria.glb').then(g => { babyG = g }), ra.load('pez.glb').then(g => { fishG = g })]);
@@ -42,8 +42,8 @@ function babyBeside(b) { b.set('follow', {get: () => mom.local(SPOTS[b.i][0], 0,
 const rest = c => { c.idle(); c.st.wait = rnd(9, 14) };
 const free = () => { busy = ra.busy = false; mom.free = true };
 
-function sun() { if (busy) return; busy = ra.busy = true; mom.free = false; mom.act('Boca', 9, () => { free(); rest(mom) }, [], .8);
-  say("☀️ She opens her mouth in the sun! That's how she cools off: crocodiles don't sweat. Look at her teeth… she has about 66!") }
+function sun() { if (busy) return; busy = ra.busy = true; mom.free = false; mom.act('Quieta', 9, () => { free(); rest(mom) }, [], .8);
+  say("☀️ She is sunbathing! Her body does not make its own heat, so she warms up in the sun. Inside her mouth she has about 66 teeth.") }
 function bellow() { if (busy) return; mom.act('Bramido', 3, () => rest(mom), [[.3, () => ra.play('bram', 1)]]); for (const b of babies) b.act('Quieta', 3, () => babyBeside(b));
   say("📢 A bellow! The crocodile roars so loud that the water next to her shakes and jumps up in little drops.") }
 function chirp() { ra.play('crias', 1); say("🔊 The babies call their mom with an \"eek, eek!\" even while they're still inside the egg.") }

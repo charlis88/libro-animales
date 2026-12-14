@@ -5,8 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797279042';
-import {finder} from './flecha.js?v=1797279042';
+import {liveLang} from './idioma.js?v=1797279196';
+import {finder} from './flecha.js?v=1797279196';
 const PAGE_LANG = 'es';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -422,6 +422,7 @@ export class Creature {
     this.ra = ra; this.o = Object.assign({idle: 'Quieta', walk: 'Paso', walkSpeed: 0.5, run: null, runSpeed: 2, turn: 2.5, accel: 1.5, wander: 1.5}, o);
     const obj = this.obj = gltf.scene; obj.traverse(c => { if (c.isMesh) { c.castShadow = true; c.frustumCulled = false } });
     this.mixer = new THREE.AnimationMixer(obj); this.acts = {};
+    const jaw = obj.getObjectByName('jaw'); if (jaw && ra.cfg.jaw !== true) { this.jaw = jaw; this.jawQ = jaw.quaternion.clone() }   // mouths stay closed (open mouths looked fake)
     for (const cl of gltf.animations) { const a = this.mixer.clipAction(cl); if ((this.o.once || []).includes(cl.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } this.acts[cl.name] = a }
     this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0; this.cur = null; this.st = {name: 'idle', t: 0}; this.free = true; this.bones = {};
     this.yOff = 0; this.ds = this.o.ds ?? 1;   // ds: distance scale for small animals (thresholds in metres)
@@ -487,7 +488,7 @@ export class Creature {
     }
     if (this.custom) this.custom(dt);
     this.obj.position.set(this.pos.x, this.pos.y + this.yOff, this.pos.z); this.obj.rotation.y = this.yaw;
-    this.mixer.update(dt);
+    this.mixer.update(dt); if (this.jaw) this.jaw.quaternion.copy(this.jawQ);
   }
   // forward / right vectors and local→world point (world-local floor coords)
   fwd() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)) }
