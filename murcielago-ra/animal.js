@@ -1,7 +1,7 @@
 // Murciélago abejorro en realidad aumentada: uno de los mamíferos más pequeños del mundo.
 // Cuelga de cabeza de su rama, sale a cazar mosquitos "viendo" con su eco, se estira y vuelve a colgarse.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797281547';
-import {flyer, rings} from '../ra-comun/vuelo.js?v=1797281547';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797281695';
+import {flyer, rings} from '../ra-comun/vuelo.js?v=1797281695';
 
 let bat = null, batG = null, perch = null, busy = false, F = null, R = null, night = null, bugs = [], caught = 0, nextT = 15;
 const say = t => ra.msg(t);

@@ -1,7 +1,7 @@
 // PRUEBA: acariciar y dar de comer con tu propia mano a un bebé castor (puesto en la cama, el sofá o el piso).
 // La cámara detecta tu mano (MediaPipe) y la cubre con una mano virtual. La profundidad es aproximada.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797281547';
-import {Hands} from '../ra-comun/mano.js?v=1797281547';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797281695';
+import {Hands} from '../ra-comun/mano.js?v=1797281695';
 const VER = 'prueba v5';
 
 let kit = null, kitG = null, hands = null, food = null, foodOn = false, petT = 0, lastPet = 0, hearts = [], lastSnd = 0, petTotal = 0, eatT = 0, hintT = 0;
