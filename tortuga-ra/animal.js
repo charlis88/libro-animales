@@ -2,7 +2,7 @@
 // estira el cuello, y un nido de huevos que el niño ayuda a romper para que nazcan las tortuguitas.
 import {RA, THREE, rnd} from '../ra-comun/core.js';
 
-let mom = null, momG = null, babyG = null, tunaG = null, busy = false, tuna = null, nest = null, eggs = [], babies = [], hatchReady = false;
+let nestG = null, mom = null, momG = null, babyG = null, tunaG = null, busy = false, tuna = null, nest = null, eggs = [], babies = [], hatchReady = false;
 const say = t => ra.msg(t);
 const EAT_REACH = .86;   // mouth ahead of the root while eating (m)
 const NEGG = 5;
@@ -30,7 +30,7 @@ const ra = new RA({
   help: '<b>Dile a la tortuga</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🌿 <b>libre</b> / free<br>🌵 <b>tuna</b> / food · 🐢 <b>escóndete</b> / hide · 🦒 <b>cuello</b> / neck<br>🥚 <b>nido</b> / nest · 🔊 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🌵 y 🥚 eliges el lugar: toca el botón y luego el piso. Si tocas a la tortuga, ¡se esconde! Para romper un huevo, tócalo varias veces.</small>',
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('tortuga.glb').then(g => { momG = g }), ra.load('tortuguita.glb').then(g => { babyG = g }), ra.load('tuna.glb').then(g => { tunaG = g })]);
+ra.cfg.ready = Promise.all([ra.load('tortuga.glb').then(g => { momG = g }), ra.load('tortuguita.glb').then(g => { babyG = g }), ra.load('tuna.glb').then(g => { tunaG = g }), ra.load('nido.glb').then(g => { nestG = g })]);
 
 function onPlace(p, yaw) {
   mom = ra.creature(momG, {walkSpeed: .16, run: null, turn: .7, accel: .4, wander: 1.2, nose: .95, rad: .5});
@@ -91,15 +91,10 @@ function makeEgg() {   // round like a billiard ball, ~6 cm
 }
 function makeNest(p) {
   const g = new THREE.Group();
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 8, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(120,90,55,1)'); gr.addColorStop(.6, 'rgba(150,115,70,.95)'); gr.addColorStop(1, 'rgba(160,125,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(${90 + rnd(0, 80) | 0},${70 + rnd(0, 60) | 0},${40 + rnd(0, 40) | 0},.35)`; x.fillRect(rnd(16, 112), rnd(16, 112), 2, 2) }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const soil = new THREE.Mesh(new THREE.CircleGeometry(.32, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({map: t, transparent: true, depthWrite: false, roughness: 1}));
-  soil.position.y = .004; soil.receiveShadow = true; g.add(soil); g.position.copy(p);
+  const hole = ra.prop(nestG); hole.rotation.y = rnd(0, 6.28); g.add(hole); g.position.copy(p);   // real 3D hole dug in the soil with the dug-out earth around it
   eggs = [];
   for (let i = 0; i < NEGG; i++) { const e = makeEgg(); const a = i / NEGG * Math.PI * 2 + rnd(-.2, .2), d = i === 0 ? 0 : .085;
-    e.position.set(Math.sin(a) * d, 0, Math.cos(a) * d); e.rotation.y = rnd(0, 6.28); e.userData.body.rotation.set(rnd(-.4, .4), 0, rnd(-.4, .4)); g.add(e); eggs.push(e) }
+    e.position.set(Math.sin(a) * d, .009, Math.cos(a) * d); e.rotation.y = rnd(0, 6.28); e.userData.body.rotation.set(rnd(-.4, .4), 0, rnd(-.4, .4)); g.add(e); eggs.push(e) }
   return g;
 }
 function placeNest(p) {

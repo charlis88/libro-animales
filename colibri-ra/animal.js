@@ -3,7 +3,7 @@
 import {RA, THREE, rnd} from '../ra-comun/core.js';
 import {flyer} from '../ra-comun/vuelo.js';
 
-let bird = null, birdG = null, florG = null, flower = null, nest = null, busy = false, F = null, nextHop = 3, sips = 0;
+let bird = null, birdG = null, florG = null, nestG = null, flower = null, nest = null, busy = false, F = null, nextHop = 3, sips = 0;
 const say = t => ra.msg(t);
 const BIG = 4, BEAK = new THREE.Vector3(0, .033, .0225);
 
@@ -26,7 +26,7 @@ const ra = new RA({
   help: '<b>Dile al colibrí</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>🌺 <b>flor</b> / flower · ⏪ <b>atrás</b> / back · 🪺 <b>nido</b> / nest<br>🔊 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🌺 y 🪺 eliges el lugar: toca el botón y luego el piso o la mesa. 📏 cambia el tamaño: ¡prueba el tamaño real!</small>',
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('colibri.glb').then(g => { birdG = g }), ra.load('flor.glb').then(g => { florG = g })]);
+ra.cfg.ready = Promise.all([ra.load('colibri.glb').then(g => { birdG = g }), ra.load('flor.glb').then(g => { florG = g }), ra.load('nido.glb').then(g => { nestG = g })]);
 ra.SND.hum.loop = true;
 
 const H = m => m / ra.k;
@@ -73,19 +73,16 @@ function backwards() {
   F.to(p0.clone().addScaledVector(away, .08), () => F.to(p0.clone().add(new THREE.Vector3(0, .05, 0)), () => F.to(p0.clone().addScaledVector(away, -.06), () => F.to(p0, () => { ra.play('chip', .5); free() }, {speed: .1, face: c}), {speed: .12, face: c}), {speed: .1, face: c}), {speed: .1, face: c});
 }
 // ---------- nest: a tiny cup of moss and spider silk with two eggs the size of coffee beans ----------
-function makeNest() {
-  const g = new THREE.Group(); const moss = new THREE.MeshStandardMaterial({color: 0x8a8060, roughness: 1});
-  const cup = new THREE.Mesh(new THREE.SphereGeometry(.014, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), moss); cup.material.side = THREE.DoubleSide; cup.scale.y = .9; cup.position.y = .013; g.add(cup);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(.0135, .0025, 8, 24), new THREE.MeshStandardMaterial({color: 0x9c9474, roughness: 1})); rim.rotation.x = Math.PI / 2; rim.position.y = .013; g.add(rim);
-  const twig = new THREE.Mesh(new THREE.CylinderGeometry(.002, .003, .06, 6), new THREE.MeshStandardMaterial({color: 0x5a4330})); twig.rotation.z = Math.PI / 2; twig.position.y = .002; g.add(twig);
-  const egg = new THREE.MeshStandardMaterial({color: 0xfbf8ef, roughness: .5});
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.0035, 12, 8), egg); e.scale.set(1, 1, 1.35); e.position.set(s * .0035, .007, s * .001); g.add(e) }
-  g.traverse(o => { if (o.isMesh) o.castShadow = true }); return g;
+function makeNest() {   // real 3D nest of plant down, moss, lichen and spider silk on a twig, with two eggs the size of coffee beans
+  const g = new THREE.Group(); g.add(ra.prop(nestG));
+  const egg = new THREE.MeshStandardMaterial({color: 0xfbf8ef, roughness: .45});
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.0034, 14, 10), egg); e.scale.set(1, 1, 1.35); e.position.set(.003 + s * .0035, .031, s * .001); e.rotation.y = s * .4; e.castShadow = true; g.add(e) }
+  return g;
 }
 function nestAt(p) {
   if (busy) return; if (nest) ra.world.remove(nest); nest = makeNest(); nest.position.copy(p); ra.world.add(nest); busy = ra.busy = true;
   say('🪺 ¡Su nido! Es como una tacita del tamaño de una moneda, hecho de musgo y telaraña. Los huevos son como granos de café.');
-  const above = p.clone(); above.y = .06; F.to(above, () => F.to(p.clone().setY(.004), () => {
+  const above = p.clone(); above.y = .085; F.to(above, () => F.to(p.clone().add(new THREE.Vector3(.003, .031, 0)), () => {
     bird.set('sit'); bird.to('Posado', .4); ra.stop('hum'); ra.play('chip', .5);
     say('🐣 La mamá se sienta a calentar sus 2 huevitos. Los pichones nacen en unos 21 días.');
     later(7, () => { ra.play('hum', .25); bird.set('fly'); F.to(above, () => { free(); say('🐦 ¡Y otra vez a volar! Tiene que comer mucho para seguir zumbando.') }, {speed: .1}) });

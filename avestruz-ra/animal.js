@@ -2,7 +2,7 @@
 import {RA, THREE, rnd} from '../ra-comun/core.js';
 
 let dad = null, dadG = null, chickG = null, busy = false;
-let nest = null, eggs = [], chicks = [], pebbles = null, hatchReady = false;
+let nestG = null, nest = null, eggs = [], chicks = [], pebbles = null, hatchReady = false;
 const say = t => ra.msg(t);
 const NEGG = 5, PECK_TIP = {x: -0.175, z: 1.0}, CHICK_PECK = .07;
 
@@ -28,7 +28,7 @@ const ra = new RA({
   help: '<b>Dile al avestruz</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>💨 <b>corre</b> / run · 🪶 <b>baila</b> / dance · 🔊 <b>habla</b> / speak<br>🥚 <b>nido</b> / nest · 🪨 <b>piedritas</b> / pebbles · 🪑 <b>siéntate</b> / sit<br>🐣 <b>pollitos</b> / chicks (vienen con papá)<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🥚 y 🪨 eliges el lugar: toca el botón y luego el piso. Para romper un huevo, tócalo varias veces.</small>',
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
-ra.cfg.ready = Promise.all([ra.load('avestruz.glb').then(g => { dadG = g }), ra.load('avestruz_pollito.glb').then(g => { chickG = g })]);
+ra.cfg.ready = Promise.all([ra.load('avestruz.glb').then(g => { dadG = g }), ra.load('avestruz_pollito.glb').then(g => { chickG = g }), ra.load('nido.glb').then(g => { nestG = g })]);
 
 function onPlace(p, yaw) {
   dad = ra.creature(dadG, {walkSpeed: .8, run: 'Carrera', runSpeed: 4.3, turn: 2.2, accel: 2.5, wander: 2.5, nose: .9, rad: .35, once: ['Sentarse', 'Pararse']});
@@ -63,16 +63,14 @@ function makeEgg() {
 }
 function makeNest(p) {
   const g = new THREE.Group();
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(.62, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: 0xc9a46a, roughness: 1})); sand.position.y = .004; sand.receiveShadow = true;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(.6, .07, 10, 40).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({color: 0xb38b55, roughness: 1})); rim.scale.y = .45; rim.position.y = .02; rim.receiveShadow = true;
-  g.add(sand, rim); g.position.copy(p);
+  const bowl = ra.prop(nestG); bowl.rotation.y = rnd(0, 6.28); g.add(bowl); g.position.copy(p);   // real 3D scrape in the sand with a rim of dry grass
   eggs = [];
   for (let i = 0; i < NEGG; i++) { const e = makeEgg(); const a = i / NEGG * Math.PI * 2 + rnd(-.2, .2), d = i === 0 ? 0 : .2;
     e.position.set(i === 0 ? 0 : Math.sin(a) * d, 0, i === 0 ? 0 : Math.cos(a) * d); if (i === 0) e.position.set(.02, 0, .03);
     e.userData.body.rotation.set(Math.PI / 2 - .15, 0, 0); e.rotation.y = rnd(0, 6.28); e.userData.body.rotation.x = Math.PI / 2;
     g.add(e); eggs.push(e) }
   // lay the eggs on their side: cut (cap) faces sideways-up
-  for (const e of eggs) { e.userData.body.rotation.set(Math.PI / 2 - .5, 0, 0); e.userData.body.position.y = .066 }
+  for (const e of eggs) { e.userData.body.rotation.set(Math.PI / 2 - .5, 0, 0); e.userData.body.position.y = .066; e.position.y = .016 }
   return g;
 }
 function placeNest(p) {
