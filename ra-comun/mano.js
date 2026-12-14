@@ -93,6 +93,13 @@ export class Hands {
   }
   draw(g) {   // glove drawn opaque off-screen, then laid over the camera picture half see-through
     const P = this.pts, w = Math.hypot(P[5][0] - P[17][0], P[5][1] - P[17][1]), th = Math.max(10, w * .3), dpr = this.cv.width / innerWidth;
+    if (this.opts.style === 'sparkle') {   // almost invisible: only small glowing dots on the fingertips, so the animal is never covered
+      const t = performance.now() / 300, col = this.glow > 0 ? '255,140,200' : '255,240,170';
+      g.save(); for (const f of FINGERS) { const q = P[f[3]], r = Math.max(4, w * .07) * (1 + .15 * Math.sin(t + f[3]));
+        const gr = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 2.2); gr.addColorStop(0, `rgba(255,255,255,.95)`); gr.addColorStop(.35, `rgba(${col},.7)`); gr.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = gr; g.beginPath(); g.arc(q[0], q[1], r * 2.2, 0, 6.3); g.fill() } g.restore();
+      if (this.onDraw) this.onDraw(g, P, w); return;
+    }
     const o = this.off = this.off || document.createElement('canvas'); if (o.width !== this.cv.width || o.height !== this.cv.height) { o.width = this.cv.width; o.height = this.cv.height }
     const q = o.getContext('2d'); q.setTransform(dpr, 0, 0, dpr, 0, 0); q.clearRect(0, 0, innerWidth, innerHeight);
     const glow = this.glow, col = glow > 0 ? '#ff8fc4' : '#8ccfff';
@@ -112,7 +119,8 @@ export class Hands {
     const a = Math.hypot(P[5][0] - P[17][0], P[5][1] - P[17][1]) / .075, b = Math.hypot(P[0][0] - P[9][0], P[0][1] - P[9][1]) / .09;   // px per metre
     const dist = fpx / Math.max(1, Math.max(a, b));
     const ray = this.ray(c), point = ray.origin.clone().addScaledVector(ray.direction, dist);
-    return {screen: c, dist, ray, point, tips: [8, 12].map(i => this.ray(P[i]))};
+    const palm = Math.hypot(P[0][0] - P[9][0], P[0][1] - P[9][1]) || 1; const open = [8, 12, 16, 20].reduce((a, i) => a + Math.hypot(P[i][0] - P[0][0], P[i][1] - P[0][1]), 0) / 4 / palm;
+    return {screen: c, dist, ray, point, open, tips: [8, 12].map(i => this.ray(P[i]))};
   }
   ray(s) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(s[0] / innerWidth * 2 - 1, -(s[1] / innerHeight) * 2 + 1), this.ra.camera); return rc.ray }
 }
