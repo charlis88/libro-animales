@@ -32,3 +32,4 @@ canvas{display:block}
 #ql img{width:88px;height:88px;border-radius:12px;object-fit:cover;display:block;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 #qlT{font-size:15px;font-weight:700;text-align:left}
 #ql.big{position:fixed;inset:0;z-index:9;max-width:none;border-radius:0;flex-direction:column;justify-content:center;gap:18px;padding:20px;background:linear-gradient(#f6e7c8,#d9b77e)}#ql.big img{width:82vw;height:82vw;max-width:520px;max-height:520px;border-radius:24px}#ql.big #qlT{text-align:center;font-size:26px}
+#bZone{position:absolute;left:12px;top:166px;padding:8px 12px;font-size:14px}

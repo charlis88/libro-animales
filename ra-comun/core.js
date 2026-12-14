@@ -25,11 +25,27 @@ const COMMON = [
   ['eat', ['come', 'comete', 'a comer', 'comida', 'eat', 'food', 'hungry']],
   ['free', ['libre', 'juega', 'vete', 'anda', 'pasea', 'free', 'play', 'go', 'walk']],
 ];
+// ---------- floor geometry helpers (2D, x/z) ----------
+function segDist(px, pz, w) { const dx = w.bx - w.ax, dz = w.bz - w.az, L = dx * dx + dz * dz || 1e-6; let t = ((px - w.ax) * dx + (pz - w.az) * dz) / L; t = Math.max(0, Math.min(1, t));
+  const qx = w.ax + t * dx, qz = w.az + t * dz; return [Math.hypot(px - qx, pz - qz), px - qx, pz - qz] }
+function segCross(a, b, w) { const d1 = (b.x - a.x) * (w.az - a.z) - (b.z - a.z) * (w.ax - a.x), d2 = (b.x - a.x) * (w.bz - a.z) - (b.z - a.z) * (w.bx - a.x),
+  d3 = (w.bx - w.ax) * (a.z - w.az) - (w.bz - w.az) * (a.x - w.ax), d4 = (w.bx - w.ax) * (b.z - w.az) - (w.bz - w.az) * (b.x - w.ax); return d1 * d2 < 0 && d3 * d4 < 0 }
+// ---------- occlusion by real furniture (Android depth sensing, CPU depth -> texture) ----------
+const OCC = {uDepth: {value: null}, uUvT: {value: new THREE.Matrix4()}, uRes: {value: new THREE.Vector2(1, 1)}, uOcc: {value: 0}};
+export function occlude(root) { root.traverse(o => { if (!o.isMesh) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
+  for (const m of mats) { if (!m || m.userData.occ || m.isShadowMaterial || !('onBeforeCompile' in m)) continue; m.userData.occ = true; const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); if (!sh.fragmentShader.includes('vViewPosition')) return; Object.assign(sh.uniforms, OCC);
+      sh.fragmentShader = 'uniform sampler2D uDepth;uniform mat4 uUvT;uniform vec2 uRes;uniform float uOcc;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+  if(uOcc>0.5){vec2 sc=gl_FragCoord.xy/uRes;sc.y=1.0-sc.y;vec2 dc=(uUvT*vec4(sc,0.0,1.0)).xy;
+    float real=texture2D(uDepth,dc).r;float mine=vViewPosition.z;
+    if(real>0.1&&real<mine-0.08)discard;}`) };
+    const k0 = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => k0() + 'occ'; m.needsUpdate = true } }) }
+
 const norm = t => ' ' + t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zñ ]/g, ' ').replace(/\s+/g, ' ') + ' ';
 
 export class RA {
   constructor(cfg) {
-    this.cfg = cfg; this.k = 1; this.placed = false; this.creatures = []; this.pending = null; this.tickers = [];
+    this.cfg = cfg; this.k = 1; this.placed = false; this.creatures = []; this.pending = null; this.tickers = []; this.walls = new Map(); this.zone = []; this.zseg = []; this.zoneTmp = null; this.occT = 0;
     this.buildDOM(); this.buildScene();
     this.loader = new GLTFLoader();
     this.SND = {};
@@ -56,6 +72,7 @@ export class RA {
   <div id="msg">Cargando…</div><div id="mic">🎤</div>
   <button class="b hide" id="exit">✖ Salir</button>
   <button class="b hide" id="bSize">📏 Tamaño</button>
+  <button class="b hide" id="bZone">📐 Zona de juego</button>
   <div id="guide" class="hide"><div id="gIcon">📱</div><div id="gText"></div></div>
   <div id="help" class="hide"></div>
   <button class="b" id="bLang">🇪🇸</button><button class="b" id="bHelp">🗣️ Órdenes</button>
@@ -108,17 +125,81 @@ export class RA {
   }
   cancelAsk() { this.pending = null; this.guide(null); for (const b of this.cfg.buttons || []) this.btn(b.id)?.classList.remove('wait') }
   onFloorTap(p) {   // p: point in WORLD-LOCAL coordinates (y=0 floor) or null
+    if (this.zoneTmp) { if (p) { this.zoneTmp.push(p.clone().setY(0)); this.drawZone(this.zoneTmp, false);
+      if (this.zoneTmp.length >= 3) this.guide('👆', 'Toca otra esquina, o "✓ Listo" para terminar', true); if (this.zoneTmp.length >= 6) this.zoneButton() } return }
     if (!this.placed) { if (p) this.placeAll(p); else this.guide('📱', 'No encontré el piso ahí. Mueve el teléfono despacio y toca otra vez el piso.'); return }
-    if (!this.pending || !p) return;
+    if (!this.pending) { if (p && this.cfg.onFreeTap) this.cfg.onFreeTap(p); return }
+    if (!p) return;
     const k = this.pending; this.cancelAsk(); this.cfg.onTap && this.cfg.onTap(k, p)
   }
   placeAll(p) {
     this.home = p.clone(); this.placed = true; this.reticle.visible = false; this.guide(null);
     const yaw = angTo(p, this.camFloorPos());
+    this.circleZone(p, this.cfg.zoneR || 2.5);
     this.cfg.onPlace(p, yaw);
-    $('bSize').classList.toggle('hide', !this.cfg.sizes);
+    if (this.creatures[0]) this.creatures[0].roam = true;   // the main animal roams inside the play zone
+    $('bSize').classList.toggle('hide', !this.cfg.sizes); $('bZone').classList.remove('hide');
     this.startVoice();
   }
+  // ---------- play zone (polygon on the floor where the animal roams freely; default circle) and real walls ----------
+  setZone(pts) { this.zone = pts.map(p => p.clone().setY(0)); this.zseg = this.zone.map((a, i) => { const b = this.zone[(i + 1) % this.zone.length]; return {ax: a.x, az: a.z, bx: b.x, bz: b.z} }) }
+  circleZone(c, r) { const pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push(new THREE.Vector3(c.x + Math.sin(a) * r, 0, c.z + Math.cos(a) * r)) } this.setZone(pts) }
+  inZone(p) { const Z = this.zone; if (Z.length < 3) return true; let c = false; for (let i = 0, j = Z.length - 1; i < Z.length; j = i++) { const a = Z[i], b = Z[j];
+    if (((a.z > p.z) !== (b.z > p.z)) && (p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x)) c = !c } return c }
+  zoneCenter() { const c = new THREE.Vector3(); for (const p of this.zone) c.add(p); return this.zone.length ? c.multiplyScalar(1 / this.zone.length) : (this.home || c) }
+  zoneInR(c) { let m = 1e9; for (const w of this.zseg) m = Math.min(m, segDist(c.x, c.z, w)[0]); return this.zone.length ? m : 3 }
+  crossesWall(a, b) { for (const w of this.walls.values()) if (segCross(a, b, w)) return true; return false }
+  randomInZone(from, margin = .5) { const c = this.zoneCenter(); let r = 0; for (const p of this.zone) r = Math.max(r, p.distanceTo(c));
+    for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r; const t = c.clone().add(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d));
+      if (this.inZone(t) && this.zoneInR(t) > margin && !(from && this.crossesWall(from, t))) return t } return c }
+  drawZone(pts, closed) { const g = this.zoneMarks || (this.zoneMarks = new THREE.Group()); if (!g.parent) this.world.add(g); while (g.children.length) g.remove(g.children[0]);
+    const mat = this.markMat || (this.markMat = new THREE.MeshBasicMaterial({color: 0xffd36b}));
+    for (const q of pts) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .35, 10), mat); m.position.set(q.x, .175, q.z); g.add(m) }
+    if (pts.length > 1) g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints((closed ? [...pts, pts[0]] : pts).map(q => new THREE.Vector3(q.x, .02, q.z))), new THREE.LineBasicMaterial({color: 0xffd36b}))) }
+  zoneButton() {
+    if (!this.placed) return;
+    if (!this.zoneTmp) { this.cancelAsk(); this.zoneTmp = []; $('bZone').textContent = '✓ Listo'; $('bZone').classList.add('wait');
+      this.guide('👆', 'Toca 3 o 4 esquinas del espacio libre donde puede andar', true); return }
+    if (this.zoneTmp.length >= 3) { this.setZone(this.zoneTmp); this.drawZone(this.zoneTmp, true); this.msg('📐 ¡Zona lista! Aquí va a andar sola.'); setTimeout(() => this.drawZone([], false), 3500) }
+    else { this.drawZone([], false); this.msg('📐 Zona cancelada (hacen falta 3 esquinas).') }
+    this.zoneTmp = null; this.guide(null); $('bZone').textContent = '📐 Zona de juego'; $('bZone').classList.remove('wait') }
+  updatePlanes(frame) {   // vertical planes (Android) -> wall segments in world-local floor coords
+    const ref = this.renderer.xr.getReferenceSpace(); const seen = new Set(); const m = new THREE.Matrix4(), v = new THREE.Vector3(), n = new THREE.Vector3();
+    for (const pl of frame.detectedPlanes) { if (pl.orientation !== 'vertical') continue; seen.add(pl);
+      const pose = frame.getPose(pl.planeSpace, ref); if (!pose) continue; m.fromArray(pose.transform.matrix);
+      n.set(0, 1, 0).transformDirection(m); const hx = -n.z, hz = n.x; const hl = Math.hypot(hx, hz) || 1;
+      let mn = 1e9, mx = -1e9, cx = 0, cz = 0; const pts = pl.polygon;
+      for (const q of pts) { v.set(q.x, q.y, q.z).applyMatrix4(m); const t = (v.x * hx + v.z * hz) / hl; if (t < mn) mn = t; if (t > mx) mx = t; cx += v.x; cz += v.z }
+      cx /= pts.length; cz /= pts.length; const t0 = (cx * hx + cz * hz) / hl; const ux = hx / hl, uz = hz / hl, ext = .25;
+      const a = this.toWorld(new THREE.Vector3(cx + ux * (mn - t0 - ext), 0, cz + uz * (mn - t0 - ext))), b = this.toWorld(new THREE.Vector3(cx + ux * (mx - t0 + ext), 0, cz + uz * (mx - t0 + ext)));
+      this.walls.set(pl, {ax: a.x, az: a.z, bx: b.x, bz: b.z}) }
+    for (const k of [...this.walls.keys()]) if (!seen.has(k)) this.walls.delete(k);
+    if (this.walls.size && !this.wallsSaid && this.placed) { this.wallsSaid = true; this.msg('🧱 ¡Vio la pared! No la va a atravesar.') } }
+  updateDepth(frame) {
+    const r = this.renderer, ref = r.xr.getReferenceSpace(); const vp = frame.getViewerPose(ref); if (!vp) return;
+    let d = null; try { d = frame.getDepthInformation(vp.views[0]) } catch (e) { return }
+    if (!d || !d.data) { OCC.uOcc.value = 0; return }
+    const n = d.width * d.height, src = d.data instanceof ArrayBuffer ? d.data : d.data.buffer;
+    const raw = (r.xr.getSession().depthDataFormat === 'float32') ? new Float32Array(src) : new Uint16Array(src);
+    let tx = this.depthTex; if (!tx || tx.image.width !== d.width || tx.image.height !== d.height) {
+      tx = this.depthTex = new THREE.DataTexture(new Float32Array(n), d.width, d.height, THREE.RedFormat, THREE.FloatType); tx.magFilter = tx.minFilter = THREE.NearestFilter; OCC.uDepth.value = tx }
+    const out = tx.image.data, k = d.rawValueToMeters; for (let i = 0; i < n; i++) out[i] = raw[i] * k; tx.needsUpdate = true;
+    OCC.uUvT.value.fromArray(d.normDepthBufferFromNormView.matrix);
+    const gl = r.getContext(); OCC.uRes.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
+    const bl = r.xr.getSession().renderState.baseLayer; if (bl) OCC.uRes.value.set(bl.framebufferWidth, bl.framebufferHeight);
+    OCC.uOcc.value = 1 }
+  // move creature A by (dx,dz); slide along real walls (and the zone edge while it roams)
+  stepMove(A, dx, dz) {
+    const segs = [...this.walls.values()]; if (A.roam && A.st.wander && this.inZone(A.pos)) segs.push(...this.zseg);
+    if (!segs.length) { A.pos.x += dx; A.pos.z += dz; return false }
+    const nose = A.o.nose ?? .6, rad = A.o.rad ?? .3; let hit = false;
+    for (const w of segs) for (const off of [0, nose * .5, nose]) {
+      const px = A.pos.x + Math.sin(A.yaw) * off + dx, pz = A.pos.z + Math.cos(A.yaw) * off + dz; const [d, ox, oz] = segDist(px, pz, w);
+      if (d < rad) { const nn = Math.hypot(ox, oz) || 1; const nx = ox / nn, nz = oz / nn; const into = dx * nx + dz * nz;
+        if (into < 0) { dx -= into * nx; dz -= into * nz } dx += nx * (rad - d) * .5; dz += nz * (rad - d) * .5; hit = true } }
+    A.pos.x += dx; A.pos.z += dz;
+    if (hit && Math.hypot(dx, dz) > 1e-4) A.yaw += wrap(Math.atan2(dx, dz) - A.yaw) * .15;
+    return hit }
   // ---------- size ----------
   setScale(k) {
     const anchor = this.creatures[0]; const before = new THREE.Vector3();
@@ -176,9 +257,13 @@ export class RA {
     if (inApp) { $('sNote').textContent = '⚠️ Copia el enlace y ábrelo en Chrome (o Safari) para usar la cámara.'; return }
     const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
     if (!ok) return this.start8W();
-    const session = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test', 'local-floor'], optionalFeatures: ['dom-overlay'], domOverlay: {root: $('ui')}})
+    const session = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test', 'local-floor'], optionalFeatures: ['dom-overlay', 'depth-sensing', 'plane-detection'], domOverlay: {root: $('ui')},
+      depthSensing: {usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32']}})
       .catch(e => { $('sNote').textContent = '❌ No se pudo abrir la cámara: ' + e.message; return null });
     if (!session) return;
+    // we read depth on the CPU ourselves; hide the feature from three.js (its own path is GPU-only)
+    this.depthOn = !!(session.enabledFeatures && session.enabledFeatures.includes('depth-sensing'));
+    if (this.depthOn) { try { Object.defineProperty(session, 'enabledFeatures', {value: session.enabledFeatures.filter(f => f !== 'depth-sensing')}) } catch (e) { this.depthOn = false } }
     const r = this.renderer; r.xr.setReferenceSpaceType('local-floor'); await r.xr.setSession(session);
     $('start').classList.add('hide'); $('ui').classList.remove('hide'); $('exit').classList.remove('hide');
     this.scene.background = null;
@@ -269,6 +354,8 @@ export class RA {
       else if (!this.placed) { this.reticle.visible = false; this.reticleOK = false } }
     if (frame && this.tapSource) { for (const res of frame.getHitTestResultsForTransientInput(this.tapSource)) { if (res.results.length) { const pose = res.results[0].getPose(r.xr.getReferenceSpace());
       const v = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix)); this.lastTap = {t: performance.now(), p: this.placed ? this.toWorld(v).setY(0) : this.firstPoint(v)} } } }
+    if (frame && this.placed && this.depthOn) this.updateDepth(frame);
+    if (frame && this.placed && frame.detectedPlanes) this.updatePlanes(frame);
     this.micTick(dt); this.update(dt);
     if (this.controls) { const f = this.creatures[0]; if (f && this.placed && this.follow) this.controls.target.lerp(f.obj.getWorldPosition(new THREE.Vector3()).setY((this.cfg.viewH || 1) * .5 * this.k), .05); this.controls.update() }
     r.render(this.scene, this.camera);
@@ -278,6 +365,7 @@ export class RA {
     this.cfg.update && this.cfg.update(dt);
     for (const c of this.creatures) c.update(dt);
     for (const f of this.tickers) f(dt);
+    if ((this.occT -= dt) < 0) { this.occT = 1; occlude(this.world) }   // new props/animals get furniture occlusion too
     const a = this.creatures[0]; if (a) { a.obj.getWorldPosition(this.sun.target.position); this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(3, 6, 2).multiplyScalar(Math.max(1, this.k * (this.cfg.shadowSpan || 1)))) }
   }
   wireButtons() {
@@ -289,6 +377,7 @@ export class RA {
     const sz = this.cfg.sizes;
     if (sz) { let i = 0; const names = Object.keys(sz); const lab = () => { $('bSize').textContent = '📏 ' + names[(i + 1) % names.length] };
       lab(); $('bSize').onclick = () => { i = (i + 1) % names.length; this.setScale(sz[names[i]]); lab(); this.msg(names[i] === 'Tamaño real' ? (this.cfg.realText || '¡Así de grande es en la vida real!') : '🏠 Más pequeño para que quepa en la casa.') } }
+    $('bZone').onclick = () => this.zoneButton();
     for (const b of this.cfg.buttons || []) this.btn(b.id).onclick = () => { if (!this.placed) return; if (this.pending === b.id) { this.cancelAsk(); return } this.cfg.onButton(b.id) };
     if (inApp) $('sNote').textContent = '⚠️ Copia el enlace y ábrelo en Chrome (o Safari) para usar la cámara.';
   }
@@ -330,7 +419,7 @@ export class Creature {
     let desired = Math.abs(dy) > 1.2 ? Math.min(maxSpeed, o.walkSpeed * .45) : Math.abs(dy) > .5 ? Math.min(maxSpeed, o.walkSpeed * .8) : maxSpeed;
     desired = Math.min(desired, dist * 1.2 + .06);
     this.speed += Math.max(-o.accel * dt * 2, Math.min(o.accel * dt, desired - this.speed));
-    this.pos.x += Math.sin(this.yaw) * this.speed * dt; this.pos.z += Math.cos(this.yaw) * this.speed * dt; return dist
+    this.ra.stepMove(this, Math.sin(this.yaw) * this.speed * dt, Math.cos(this.yaw) * this.speed * dt); return dist
   }
   gait() { const s = this.speed, o = this.o; if (s < .03) return;
     if (o.run && s > (o.walkSpeed + o.runSpeed) / 2) this.to(o.run, .25, Math.min(1.6, Math.max(.7, s / o.runSpeed)));
@@ -340,9 +429,13 @@ export class Creature {
     const st = this.st; st.t += dt; const o = this.o;
     switch (st.name) {
       case 'idle': this.brake(o.idle, dt);
+        if (this.roam && this.free && !this.ra.busy && this.ra.zone.length >= 3 && !this.ra.inZone(this.pos) && st.t > 4) { this.goto(this.ra.randomInZone(this.pos), () => this.idle()); this.st.wander = true; break }
         if (this.free && st.t > (st.wait ??= rnd(6, 11)) && this.speed === 0 && !this.ra.busy) {
           const r = Math.random(); const h = this.home || this.ra.home;
-          if (r < .6 && h) { const a = rnd(0, 6.28), d = rnd(.5, 1) * o.wander; const tgt = h.clone().add(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d)); this.goto(tgt, () => this.idle()) }
+          if (r < .6 && h) { let tgt;
+            if (this.roam && this.ra.zone.length >= 3) tgt = this.ra.randomInZone(this.pos, o.rad ?? .5);
+            else for (let i = 0; i < 8; i++) { const a = rnd(0, 6.28), d = rnd(.5, 1) * o.wander; tgt = h.clone().add(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d)); if (!this.ra.crossesWall(this.pos, tgt)) break }
+            this.goto(tgt, () => this.idle()); this.st.wander = true }
           else if (o.onIdle) o.onIdle(this); else st.t = 0 }
         break;
       case 'hold': this.brake(st.clip, dt); break;
