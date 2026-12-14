@@ -21,14 +21,16 @@ export class Hands {
       const fs = await FilesetResolver.forVisionTasks(BASE + 'wasm');
       const mk = delegate => HandLandmarker.createFromOptions(fs, {baseOptions: {modelAssetPath: BASE + 'hand_landmarker.task', delegate}, runningMode: 'VIDEO', numHands: 1,
         minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5});
-      this.det = await mk('GPU').catch(() => mk('CPU')); this.state = 'on'; return true;
+      const order = this.opts.delegate === 'GPU' ? ['GPU', 'CPU'] : ['CPU'];   // CPU by default: a second GPU context fights the AR camera on phones
+      for (const d of order) { try { this.det = await mk(d); this.delegate = d; break } catch (e) { console.warn('hands ' + d, e) } }
+      if (!this.det) throw new Error('no detector'); this.state = 'on'; return true;
     } catch (e) { console.warn('hands', e); this.state = 'error'; return false }
   }
   // ---- Android (WebXR camera-access): call from the XR frame loop ----
   xrFrame(frame, renderer) {
-    if (!this.det || this.busy || performance.now() - this.lastT < 66) return;
+    if (!this.det || this.busy || performance.now() - this.lastT < 100) return;
     const session = frame.session, gl = renderer.getContext();
-    const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); const view = pose && pose.views[0];
+    const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); const view = pose && pose.views[0]; this.lost = !pose || pose.emulatedPosition;
     if (!view || !view.camera || typeof XRWebGLBinding === 'undefined') { this.noCam = true; return }
     try {
       this.binding = this.binding || new XRWebGLBinding(session, gl);
@@ -72,7 +74,7 @@ export class Hands {
     setTimeout(() => {   // out of the render loop
       try {
         this.small.width = id.width; this.small.height = id.height; this.sctx.putImageData(id, 0, 0);
-        const res = this.det.detectForVideo(this.small, t);
+        const t0 = performance.now(); const res = this.det.detectForVideo(this.small, t); this.ms = Math.round(performance.now() - t0); this.n = (this.n || 0) + 1;
         const l = res.landmarks && res.landmarks[0];
         if (l) { this.tgt = l.map(p => toScreen(p.x, p.y)); this.seen = performance.now() }
       } catch (e) { console.warn('detect', e) }

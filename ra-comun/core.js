@@ -362,6 +362,7 @@ export class RA {
     this.micTick(dt); this.update(dt);
     if (this.controls) { const f = this.creatures[0]; if (f && this.placed && this.follow) this.controls.target.lerp(f.obj.getWorldPosition(new THREE.Vector3()).setY((this.cfg.viewH || 1) * .5 * this.k), .05); this.controls.update() }
     r.render(this.scene, this.camera);
+    if (frame && this.cfg.afterXRFrame) this.cfg.afterXRFrame(frame, r);   // after drawing: work on the GL context here can't spoil this frame
   }
   update(dt) {
     if (!this.placed) return;

@@ -1,7 +1,8 @@
 // PRUEBA: acariciar y dar de comer con tu propia mano a un bebé castor (puesto en la cama, el sofá o el piso).
 // La cámara detecta tu mano (MediaPipe) y la cubre con una mano virtual. La profundidad es aproximada.
-import {RA, THREE, rnd} from '../ra-comun/core.js';
-import {Hands} from '../ra-comun/mano.js';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=4';
+import {Hands} from '../ra-comun/mano.js?v=4';
+const VER = 'prueba v4';
 
 let kit = null, kitG = null, hands = null, food = null, foodOn = false, petT = 0, lastPet = 0, hearts = [], lastSnd = 0, petTotal = 0, eatT = 0, hintT = 0;
 const say = t => ra.msg(t);
@@ -22,7 +23,7 @@ const ra = new RA({
   commands: [['food', ['comida', 'manzana', 'come', 'food', 'apple']]],
   help: '<b>Cómo jugar</b><br>✋ Mete tu mano delante de la cámara, despacio, hasta que veas tu <b>mano mágica</b> azul.<br>🦫 Pasa la mano sobre el bebé castor como si lo acariciaras: la mano se pone rosada cuando lo tocas.<br>🍎 Toca "Comida en la mano" y acerca la manzana a su boquita.<br>👆 Si la cámara no ve tu mano, también puedes acariciarlo tocándolo en la pantalla.<br><small>La distancia de la mano es aproximada: acércala hasta que se vea del tamaño del castor.</small>',
   onPlace, onButton, onTap, command, update,
-  onXRFrame: (frame, r) => { if (hands) hands.xrFrame(frame, r) },
+  afterXRFrame: (frame, r) => { if (hands) hands.xrFrame(frame, r) },
   onCameraPixels: c => { if (hands) hands.pixels8(c) },
 });
 ra.cfg.ready = Promise.all([ra.load('../castor-ra/castor_cria.glb').then(g => { kitG = g })]);
@@ -31,7 +32,7 @@ function onPlace(p, yaw) {
   kit = ra.creature(kitG, {walkSpeed: .14, turn: 2.5, accel: 1.5, wander: .25, nose: .2, rad: .1});
   kit.pos.copy(p); kit.yaw = yaw; kit.home = p.clone(); ra.world.add(kit.obj); kit.to('Quieta', 0);
   ra.play('kits', .5);
-  hands = new Hands(ra); window.__hands = hands;
+  hands = new Hands(ra); window.__hands = hands; startLabel();
   hands.onDraw = (g, P, w) => { if (!foodOn || !food) return; const x = (P[0][0] + P[9][0]) / 2 * .4 + P[9][0] * .6, y = (P[0][1] + P[9][1]) / 2 * .4 + P[9][1] * .6;
     const sz = w * .85 * food.scale.x / 1.2; g.save(); g.font = `${sz | 0}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8; g.fillText('🍎', x, y); g.restore() };
   hands.ready.then(ok => say(ok ? '✋ Mete tu mano delante de la cámara, despacio… ¡y acarícialo!' : '👆 Tu teléfono no pudo activar la mano mágica. Acarícialo tocándolo en la pantalla.'));
@@ -39,6 +40,16 @@ function onPlace(p, yaw) {
   addEventListener('pointerdown', screenPet, true);
   const fl = ra.btn('voltear'); if (fl && !ra.eight) fl.style.display = 'none';   // only the iPhone engine may give the picture upside down
 }
+
+// small status line (bottom-left) so a phone test can be read from a screenshot
+function startLabel() {
+  const d = document.createElement('div'); Object.assign(d.style, {position: 'fixed', left: '6px', bottom: '4px', font: '11px sans-serif', color: '#fff', background: 'rgba(0,0,0,.45)', padding: '2px 6px', borderRadius: '6px', zIndex: 20, pointerEvents: 'none'});
+  (document.getElementById('ui') || document.body).appendChild(d);
+  setInterval(() => { if (!hands) return; const k = kit && kit.obj, p = k ? k.getWorldPosition(new THREE.Vector3()) : null;
+    d.textContent = `${VER} · mano ${hands.state}${hands.delegate ? ' ' + hands.delegate : ''} ${hands.ms ?? '-'}ms #${hands.n || 0}${hands.visible ? ' ✋' : ''}${hands.noCam ? ' sin cámara' : ''}${hands.lost ? ' ⚠ seguimiento perdido' : ''} · castor ${p ? p.toArray().map(v => v.toFixed(2)).join(',') : '-'}${VER_ERR ? ' ❌ ' + VER_ERR : ''}` }, 300);
+  addEventListener('error', e => { d.style.background = 'rgba(160,0,0,.7)'; VER_ERR = String(e.message).slice(0, 80) });
+}
+let VER_ERR = '';
 
 // ---------- touching ----------
 function kitHit(ray) {   // distance along the ray to the kit's body, or null
