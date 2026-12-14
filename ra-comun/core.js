@@ -376,7 +376,7 @@ export class RA {
     $('exit').onclick = () => { if (this.eight) { XR8.stop(); location.reload() } else this.renderer.xr.getSession()?.end() };
     const sz = this.cfg.sizes;
     if (sz) { let i = 0; const names = Object.keys(sz); const lab = () => { $('bSize').textContent = '📏 ' + names[(i + 1) % names.length] };
-      lab(); $('bSize').onclick = () => { i = (i + 1) % names.length; this.setScale(sz[names[i]]); lab(); this.msg(names[i] === 'Tamaño real' ? (this.cfg.realText || '¡Así de grande es en la vida real!') : '🏠 Más pequeño para que quepa en la casa.') } }
+      lab(); $('bSize').onclick = () => { i = (i + 1) % names.length; this.setScale(sz[names[i]]); lab(); this.msg((this.cfg.sizeMsg || {})[names[i]] || (names[i] === 'Tamaño real' ? (this.cfg.realText || '¡Así de grande es en la vida real!') : '🏠 Más pequeño para que quepa en la casa.')) } }
     $('bZone').onclick = () => this.zoneButton();
     for (const b of this.cfg.buttons || []) this.btn(b.id).onclick = () => { if (!this.placed) return; if (this.pending === b.id) { this.cancelAsk(); return } this.cfg.onButton(b.id) };
     if (inApp) $('sNote').textContent = '⚠️ Copia el enlace y ábrelo en Chrome (o Safari) para usar la cámara.';
