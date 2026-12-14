@@ -59,7 +59,7 @@ export class RA {
   buildDOM() {
     const c = this.cfg;
     document.body.insertAdjacentHTML('beforeend', `
-<div id="start"><a id="pageLang" class="b" href="en/" style="position:absolute;top:12px;right:12px;text-decoration:none">🇺🇸 English</a><h1>${c.emoji} ${c.title}</h1><p>${c.intro}</p>
+<div id="start"><a id="pageLang" class="b hide" href="en/" style="position:absolute;top:12px;right:12px;text-decoration:none">🇺🇸 English</a><h1>${c.emoji} ${c.title}</h1><p>${c.intro}</p>
   <button class="b big" id="bMic">🎤 1. Permitir micrófono</button>
   <button class="b big green" id="bAR">📷 2. Abrir la cámara</button>
   <button class="b" id="b3D">👀 Ver sin cámara</button>
@@ -78,6 +78,7 @@ export class RA {
   <button class="b" id="bLang">🇪🇸</button><button class="b" id="bHelp">🗣️ Órdenes</button>
   <div id="bar">${(c.buttons || []).map(b => `<button class="b" id="btn_${b.id}">${b.label}</button>`).join('')}</div>
 </div>`);
+    { const a = document.getElementById('pageLang'); fetch(a.getAttribute('href') + 'index.html', {method: 'HEAD'}).then(r => { if (r.ok) a.classList.remove('hide') }).catch(() => {}) }   // other-language page, only if it exists
     $('help').innerHTML = c.help;
   }
   msg(t) { $('msg').textContent = t || '' }
