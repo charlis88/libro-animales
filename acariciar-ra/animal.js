@@ -17,7 +17,7 @@ const ra = new RA({
   sizeMsg: {'Grande': '🔍 Más grande, para acariciarlo mejor.'},
   realText: '🦫 Un bebé castor mide unos 40 cm con la cola: ¡como un gatito!',
   viewDist: 1.1, viewH: .25, shadowSpan: .3, groundColor: 0x8d8d95, zoneR: .35,
-  cameraAccess: true,
+  cameraAccess: true, occlusion: false,   // the glove is drawn on top; real-depth occlusion made the kit flicker and vanish behind the hand
   buttons: [{id: 'comida', label: '🍎 Comida en la mano'}, {id: 'mano', label: '✋ ¿Cómo?'}, {id: 'voltear', label: '🔃 Mano al revés'}],
   commands: [['food', ['comida', 'manzana', 'come', 'food', 'apple']]],
   help: '<b>Cómo jugar</b><br>✋ Mete tu mano delante de la cámara, despacio, hasta que veas tu <b>mano mágica</b> azul.<br>🦫 Pasa la mano sobre el bebé castor como si lo acariciaras: la mano se pone rosada cuando lo tocas.<br>🍎 Toca "Comida en la mano" y acerca la manzana a su boquita.<br>👆 Si la cámara no ve tu mano, también puedes acariciarlo tocándolo en la pantalla.<br><small>La distancia de la mano es aproximada: acércala hasta que se vea del tamaño del castor.</small>',

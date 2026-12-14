@@ -51,10 +51,11 @@ export class Hands {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.ftex, 0); this.fw = W; this.fh = H; this.px = new Uint8Array(W * H * 4);
     }
+    const gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext; const oldVao = gl2 ? gl.getParameter(gl.VERTEX_ARRAY_BINDING) : null; if (gl2) { this.vao = this.vao || gl.createVertexArray(); gl.bindVertexArray(this.vao) }   // never touch three.js's own VAOs
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
     gl.useProgram(this.prog); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); const loc = gl.getAttribLocation(this.prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(gl.getUniformLocation(this.prog, 't'), 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, this.px); gl.disableVertexAttribArray(loc);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, this.px); if (gl2) gl.bindVertexArray(oldVao); else gl.disableVertexAttribArray(loc);
     return this.px;
   }
   // ---- iPhone (8th Wall CameraPixelArray) ----
