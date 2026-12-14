@@ -5,6 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
+import {liveLang} from './idioma.js';
+const PAGE_LANG = 'en';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
 export const angTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
@@ -51,7 +53,7 @@ export class RA {
     this.SND = {};
     for (const [k, u] of Object.entries(cfg.sounds || {})) { const a = new Audio(u); a.preload = 'auto'; this.SND[k] = a }
     this.cmds = [...(cfg.commands || []), ...COMMON];
-    this.lang = 'en-US';
+    this.lang = PAGE_LANG === 'en' ? 'en-US' : 'es-US';
     this.wireButtons();
     window.__ra = this;
   }
@@ -107,8 +109,21 @@ export class RA {
   }
   // ---------- sounds ----------
   unlockAudio() { for (const a of Object.values(this.SND)) { a.muted = true; a.play().then(() => { a.pause(); a.muted = false; a.currentTime = 0 }).catch(() => { a.muted = false }) } }
+  // footsteps: cfg.steps = [{snd, who: () => creature, vol, run: {snd, vol}}]; loops while the creature moves on the ground
+  stepSounds() {
+    for (const st of this.cfg.steps || []) {
+      const c = st.who ? st.who() : this.creatures[0]; const a = this.SND[st.snd], ar = st.run && this.SND[st.run.snd];
+      if (!a) continue; a.loop = true; if (ar) ar.loop = true;
+      const ws = c ? c.o.walkSpeed : 1, sp = c && c.obj.visible && !(c.yOff > .05 * (c.ds || 1)) ? Math.abs(c.speed) : 0;
+      const running = ar && sp > ws * 1.8, on = sp > ws * .25;
+      for (const [el, want, v] of [[a, on && !running, st.vol ?? .5], [ar, on && running, (st.run || {}).vol ?? .6]]) { if (!el) continue;
+        if (want) { el.volume = Math.min(1, v); el.playbackRate = Math.min(1.6, Math.max(.75, sp / (running ? ws * 2.5 : ws))); if (el.paused) el.play().catch(() => {}) }
+        else if (!el.paused) el.pause() }
+    }
+  }
   play(k, v = 1, rate = 1) { const a = this.SND[k]; if (!a) return; a.volume = Math.min(1, v); a.playbackRate = rate; a.currentTime = 0; a.play().catch(() => {}) }
   stop(k) { const a = this.SND[k]; if (a) a.pause() }
+  playLoop(k, v = 1, rate = 1) { const a = this.SND[k]; if (!a) return; a.loop = true; a.volume = Math.min(1, v); a.playbackRate = rate; if (a.paused) { a.currentTime = 0; a.play().catch(() => {}) } }
   // ---------- models ----------
   async load(url) { return this.loader.loadAsync(url) }
   creature(gltf, opts = {}) { const c = new Creature(this, gltf, opts); this.creatures.push(c); return c }
@@ -214,7 +229,8 @@ export class RA {
     for (const [c, ws] of this.cmds) for (const w of ws) { const ww = norm(w).trim(); const i = t.indexOf(' ' + ww + ' '); if (i >= 0 && (i < bi || (i === bi && ww.length > bl))) { bi = i; bl = ww.length; best = c } }
     return best
   }
-  setLang(l) { this.lang = l; $('bLang').textContent = l.startsWith('en') ? '🇺🇸' : '🇪🇸'; if (this.rec) { try { this.rec.stop() } catch (e) {} } }
+  setLang(l) { this.lang = l; $('bLang').textContent = l.startsWith('en') ? '🇪🇸 Español' : '🇺🇸 English'; if (this.rec) { try { this.rec.stop() } catch (e) {} }
+    if (!this.L) this.L = liveLang(PAGE_LANG); this.L.set(l.slice(0, 2)) }   // el botón cambia TODO: botones, mensajes y el idioma que escucha
   startVoice() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR || this.recOn) { if (!SR) this.voiceFallback = true; return }
@@ -370,6 +386,7 @@ export class RA {
     this.cfg.update && this.cfg.update(dt);
     for (const c of this.creatures) c.update(dt);
     for (const f of this.tickers) f(dt);
+    this.stepSounds();
     if ((this.occT -= dt) < 0) { this.occT = 1; occlude(this.world) }   // new props/animals get furniture occlusion too
     const a = this.creatures[0]; if (a) { a.obj.getWorldPosition(this.sun.target.position); this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(3, 6, 2).multiplyScalar(Math.max(1, this.k * (this.cfg.shadowSpan || 1)))) }
   }

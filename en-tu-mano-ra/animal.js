@@ -1,7 +1,7 @@
 // PRUEBA: un animalito se sube a la palma de tu mano. La cámara sigue tu mano (MediaPipe) y el animal se queda encima.
 // Mano abierta = camina en tu palma; mano cerrada = se esconde (caracol) o se agarra (escarabajo); si quitas la mano, se baja.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797267872';
-import {Hands} from '../ra-comun/mano.js?v=1797267872';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {Hands} from '../ra-comun/mano.js?v=1797268454';
 const VER = 'mano v1';
 
 let A = null, G = {}, hands = null, kind = 'caracol', onHand = false, climb = null, lost = 0, floorSpot = null, leaf = null, leafG = null, eatT = 0, told = {}, hintT = 0;

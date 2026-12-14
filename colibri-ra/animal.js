@@ -1,7 +1,7 @@
 // Zunzuncito (colibrí abeja) en realidad aumentada: el pájaro más pequeño del mundo.
 // Vuela quieto en el aire, toma néctar de la flor que pones, vuela hacia atrás y se posa en su nido diminuto.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797267872';
-import {flyer} from '../ra-comun/vuelo.js?v=1797267872';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
+import {flyer} from '../ra-comun/vuelo.js?v=1797268454';
 
 let bird = null, birdG = null, florG = null, nestG = null, flower = null, nest = null, busy = false, F = null, nextHop = 3, sips = 0;
 const say = t => ra.msg(t);

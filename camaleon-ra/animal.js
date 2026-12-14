@@ -1,6 +1,6 @@
 // Camaleón en realidad aumentada: cambia al color que elijas, atrapa grillos con su lengua, sus ojos se mueven
 // cada uno por su lado y uno de ellos te sigue a ti.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797267872';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268454';
 
 let cham = null, chamG = null, cricketG = null, busy = false, cricket = null, tongue = null, palette = null;
 const say = t => ra.msg(t);

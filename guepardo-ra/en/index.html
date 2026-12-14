@@ -21,7 +21,7 @@ canvas{display:block}
 #mic{position:absolute;right:12px;top:64px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.88);display:flex;align-items:center;justify-content:center;font-size:22px;pointer-events:none;transition:transform .08s}
 #mic.hot{background:#ffd36b}
 #exit{position:absolute;left:12px;top:64px;padding:8px 12px;font-size:14px}
-#bLang{position:absolute;right:66px;top:66px;padding:8px 10px;font-size:20px}
+#bLang{position:absolute;right:66px;top:66px;padding:8px 10px;font-size:16px}
 #bHelp{position:absolute;right:12px;top:118px;padding:8px 12px;font-size:14px}
 #bZone{position:absolute;left:12px;top:118px;padding:8px 12px;font-size:14px}
 #guide{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:86%}
@@ -71,6 +71,8 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
+import {liveLang} from '../ra-comun/idioma.js';
+const PAGE_LANG='en';
 
 const $=id=>document.getElementById(id);
 const msg=t=>{$('msg').textContent=t};
@@ -383,9 +385,9 @@ function update(dt){
 }
 
 // ---------- voice: speech recognition (es/en), fallback = loud "hey" ----------
-let lang='en-US',rec=null,recOn=false;
+let lang=PAGE_LANG==='en'?'en-US':'es-US',rec=null,recOn=false;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function setLang(l){lang=l;$('bLang').textContent=l.startsWith('en')?'🇺🇸':'🇪🇸';if(rec){try{rec.stop()}catch(e){}}}
+let LL=null;function setLang(l){lang=l;$('bLang').textContent=l.startsWith('en')?'🇪🇸 Español':'🇺🇸 English';if(rec){try{rec.stop()}catch(e){}}if(!LL)LL=liveLang(PAGE_LANG);LL.set(l.slice(0,2))}
 function startVoice(){
   if(!SR||recOn)return;recOn=true;
   const mk=()=>{rec=new SR();rec.lang=lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;

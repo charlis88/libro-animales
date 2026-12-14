@@ -17,7 +17,7 @@ canvas{display:block}
 #mic.hot{background:#ffd36b}
 #exit{position:absolute;left:12px;top:66px;padding:8px 12px;font-size:14px}
 #bSize{position:absolute;left:12px;top:116px;padding:8px 12px;font-size:14px}
-#bLang{position:absolute;right:66px;top:68px;padding:8px 10px;font-size:20px}
+#bLang{position:absolute;right:66px;top:68px;padding:8px 10px;font-size:16px}
 #bHelp{position:absolute;right:12px;top:120px;padding:8px 12px;font-size:14px}
 #guide{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:86%}
 #gIcon{font-size:64px;animation:sway 1.6s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
