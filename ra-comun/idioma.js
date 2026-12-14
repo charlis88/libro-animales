@@ -27,7 +27,7 @@ function look(t, s) {
 export function liveLang(page, opt = {}) {
   const st = {ui: page, page};
   let fwd, back;
-  const load = async () => { if (pairs) return; pairs = (await import('./i18n.js?v=1797279397')).default;
+  const load = async () => { if (pairs) return; pairs = (await import('./i18n.js?v=1797279531')).default;
     const P = page === 'es' ? [0, 1] : [1, 0]; fwd = table(P[0], P[1]); back = table(P[1], P[0]) };
   const tr = (t, node) => { const v = node.nodeValue, r = look(t, v); if (r != null && r !== v) node.nodeValue = r };
   const walk = (t, root) => {

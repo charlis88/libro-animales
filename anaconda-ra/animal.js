@@ -1,6 +1,6 @@
 // Anaconda verde en realidad aumentada: se enrosca, saca la lengua para "oler", ataca y se traga un pez entero, repta.
 import {snakeBody} from '../ra-comun/serpiente.js';
-import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797279397';
+import {RA, THREE, rnd, attach, detach} from '../ra-comun/core.js?v=1797279531';
 
 let snake = null, snakeG = null, headG = null, skin = null, B = null, fishG = null, busy = false, fish = null, tongue = null, coiled = false, flickT = 3;
 const say = t => ra.msg(t);
