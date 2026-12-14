@@ -1,6 +1,6 @@
 // Tortuga gigante de Galápagos en realidad aumentada: come tuna, se esconde en el caparazón (también si la tocas),
 // estira el cuello, y un nido de huevos que el niño ayuda a romper para que nazcan las tortuguitas.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
 
 let nestG = null, mom = null, momG = null, babyG = null, tunaG = null, busy = false, tuna = null, nest = null, eggs = [], babies = [], hatchReady = false;
 const say = t => ra.msg(t);

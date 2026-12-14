@@ -1,5 +1,5 @@
 // Avestruz en realidad aumentada: nido con huevos que el niño ayuda a romper, polluelos, piedritas, carrera, baile de alas.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
 
 let dad = null, dadG = null, chickG = null, busy = false;
 let nestG = null, nest = null, eggs = [], chicks = [], pebbles = null, hatchReady = false;

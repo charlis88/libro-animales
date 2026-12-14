@@ -1,7 +1,8 @@
 // Mariposa atlas en realidad aumentada: la oruga come hojas y crece, teje su capullo, y de él sale
 // una de las mariposas (polillas) más grandes del mundo, con "cabezas de cobra" en las puntas de las alas.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
-import {flyer} from '../ra-comun/vuelo.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
+import {flyer} from '../ra-comun/vuelo.js?v=1797269388';
 
 let cat = null, catG = null, moth = null, mothG = null, leaf = null, cocoon = null, busy = false, F = null, stage = 'oruga', grow = 1, nextT = 12;
 const say = t => ra.msg(t);
@@ -18,7 +19,7 @@ const ra = new RA({
   sizeMsg: {'Grande': '🔍 Grande, para verla bien.', 'Gigante': '😮 ¡Gigante! Mira los dibujos de sus alas.'},
   realText: '🦋 Este es su tamaño real: sus alas abiertas miden hasta 25 cm, ¡como un plato grande!',
   viewDist: .7, viewH: .25, shadowSpan: .3, groundColor: 0x6d7a4e, zoneR: .6,
-  buttons: [{id: 'hoja', label: '🍃 Hoja'}, {id: 'capullo', label: '🐛 Capullo'}, {id: 'volar', label: '🦋 Volar'}, {id: 'cobra', label: '🐍 Cobra'}],
+  buttons: [{id: 'mano', label: '🖐️ A tu mano'}, {id: 'hoja', label: '🍃 Hoja'}, {id: 'capullo', label: '🐛 Capullo'}, {id: 'volar', label: '🦋 Volar'}, {id: 'cobra', label: '🐍 Cobra'}],
   commands: [
     ['food', ['hoja', 'comida', 'come hojas', 'leaf', 'food']],
     ['cocoon', ['capullo', 'cocon', 'crisalida', 'crisálida', 'cocoon']],
@@ -28,6 +29,8 @@ const ra = new RA({
   help: '<b>Dile a la oruga o a la mariposa</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🌿 <b>libre</b> / free<br>🍃 <b>hoja</b> / leaf · 🐛 <b>capullo</b> / cocoon · 🦋 <b>vuela</b> / fly · 🐍 <b>cobra</b> / snake<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🍃 eliges dónde poner la hoja: toca el botón y luego el piso. 📏 cambia el tamaño.</small>',
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
+const P = palmMode(ra, {who: () => (moth || cat), K: 1, fly: () => !!moth, reach: () => moth ? 3 : .8, onClip: 'Quieta', moveClip: () => moth ? 'Volar' : 'Caminar', onOff: () => { if (moth) moth.set('rest') }, onStop: () => { if (moth) moth.set('rest') },
+  txt: {start: '🖐️ Pon tu mano abierta, con la palma hacia arriba, cerca. Cuando veas lucecitas en tus dedos, quédate quieto…', seen: '✨ ¡Ya veo tu mano! Déjala abierta y quieta un momento…', jump: '🦋 ¡Viene a tu mano!', on: '🦋 ¡Está en tu mano! Quédate quieto para que no se asuste. Si quitas la mano, se va.', off: '👋 Quitaste la mano y se bajó. Pon tu mano abierta otra vez cuando quieras.', fail: '😕 Tu teléfono no pudo activar la cámara para ver tu mano.', stop: '🖐️ Listo, se terminó el juego de la mano.', far: '🖐️ Acerca tu mano un poco más.'}});   // 🖐️ the animal jumps onto the child's open hand
 let cocG = null, leafTex = null;
 ra.cfg.ready = Promise.all([ra.load('oruga.glb').then(g => { catG = g }), ra.load('mariposa.glb').then(g => { mothG = g }), ra.load('capullo.glb').then(g => { cocG = g }),
   new THREE.TextureLoader().loadAsync('hoja.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; leafTex = t })]);
@@ -182,6 +185,7 @@ function update(dt) {
   if ((nextT -= dt) < 0) { if (Math.random() < .6) flyBtn(); else cobra() }   // free: now and then flies around or shows its wings
 }
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (busy) { say('🦋 Espera un momento…'); return }
   if (id === 'hoja') { if (stage === 'oruga') ra.ask('hoja', 'Toca el piso o la mesa donde quieres poner la hoja'); else leafAt(null) }
   else if (id === 'capullo') spin(); else if (id === 'volar') flyBtn(); else if (id === 'cobra') cobra();

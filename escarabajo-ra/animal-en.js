@@ -1,6 +1,7 @@
 // Escarabajo pelotero en realidad aumentada: rueda su bola de estiércol (patas de atrás, de reversa) hacia donde tocas,
 // modo noche: se sube a la bola, "baila" mirando la Vía Láctea y rueda en línea recta; bola gigante para ver su fuerza.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
 
 let bug = null, bugG = null, ball = null, busy = false, push = null, night = null, onBall = false;
 const say = t => ra.msg(t);
@@ -17,7 +18,7 @@ const ra = new RA({
   sizeMsg: {"Big": "🔍 Big, so you can see it well.", "Giant": "😮 Giant! Look at its spiny legs for pushing and digging."},
   realText: "🪲 This is its real size: like your thumbnail! Look for it on the floor.",
   viewDist: .25, viewH: .04, shadowSpan: .08, groundColor: 0xb59a6e, zoneR: .22,
-  buttons: [{id: 'rodar', label: "🟤 Roll the ball"}, {id: 'noche', label: "🌙 Night"}, {id: 'gigante', label: "💪 Giant ball"}, {id: 'sonido', label: "🔊 Buzz"}],
+  buttons: [{id: 'mano', label: "🖐️ On your hand"}, {id: 'rodar', label: "🟤 Roll the ball"}, {id: 'noche', label: "🌙 Night"}, {id: 'gigante', label: "💪 Giant ball"}, {id: 'sonido', label: "🔊 Buzz"}],
   commands: [
     ['roll', ['rueda', 'rodar', 'bola', 'empuja', 'roll', 'push', 'ball']],
     ['night', ['noche', 'estrellas', 'luna', 'night', 'stars']],
@@ -26,6 +27,8 @@ const ra = new RA({
   help: "<b>Tell the beetle</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieto · 🌿 <b>free</b> / libre<br>🟤 <b>roll</b> / rueda · 🌙 <b>night</b> / noche · 💪 <b>strong</b> / fuerza<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🟤 you choose where it rolls: tap the button and then the floor. 📏 changes the size: try the real size!</small>",
   onPlace, onButton, onTap, command, update,
 });
+const P = palmMode(ra, {who: () => bug, K: 2, onClip: 'Quieta', moveClip: 'Paso',
+  txt: {start: "🖐️ Put your open hand, palm up, near the beetle. When you see little lights on your fingers, hold still…", seen: "✨ I can see your hand! Keep it open and still for a moment…", jump: "🪲 There it goes! It climbs onto your hand with its little hooked legs.", on: "🪲 It’s on your hand! It weighs less than a sheet of paper… and it can push 1,000 times its own weight.", off: "👋 You moved your hand away and it climbed down. Put your open hand out again whenever you want.", fail: "😕 Your phone could not turn on the camera to see your hand.", stop: "🖐️ Done, the hand game is over.", far: "🖐️ Bring your hand a little closer."}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('escarabajo.glb').then(g => { bugG = g })]);
 
 function dungTexture() {
@@ -125,6 +128,7 @@ function update(dt) {
   if (night) night.position.copy(ra.camera.position);
 }
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'sonido') return buzz();
   if (id === 'noche' && night) return nightMode();
   if (busy) { say("🪲 Wait, it's busy…"); return }

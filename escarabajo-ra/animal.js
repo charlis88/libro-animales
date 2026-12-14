@@ -1,6 +1,7 @@
 // Escarabajo pelotero en realidad aumentada: rueda su bola de estiércol (patas de atrás, de reversa) hacia donde tocas,
 // modo noche: se sube a la bola, "baila" mirando la Vía Láctea y rueda en línea recta; bola gigante para ver su fuerza.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
 
 let bug = null, bugG = null, ball = null, busy = false, push = null, night = null, onBall = false;
 const say = t => ra.msg(t);
@@ -17,7 +18,7 @@ const ra = new RA({
   sizeMsg: {'Grande': '🔍 Grande, para verlo bien.', 'Gigante': '😮 ¡Gigante! Mira sus patas con espinas para empujar y cavar.'},
   realText: '🪲 Este es su tamaño real: ¡como la uña de tu dedo gordo! Búscalo en el piso.',
   viewDist: .25, viewH: .04, shadowSpan: .08, groundColor: 0xb59a6e, zoneR: .22,
-  buttons: [{id: 'rodar', label: '🟤 Rodar la bola'}, {id: 'noche', label: '🌙 Noche'}, {id: 'gigante', label: '💪 Bola gigante'}, {id: 'sonido', label: '🔊 Zumbido'}],
+  buttons: [{id: 'mano', label: '🖐️ A tu mano'}, {id: 'rodar', label: '🟤 Rodar la bola'}, {id: 'noche', label: '🌙 Noche'}, {id: 'gigante', label: '💪 Bola gigante'}, {id: 'sonido', label: '🔊 Zumbido'}],
   commands: [
     ['roll', ['rueda', 'rodar', 'bola', 'empuja', 'roll', 'push', 'ball']],
     ['night', ['noche', 'estrellas', 'luna', 'night', 'stars']],
@@ -26,6 +27,8 @@ const ra = new RA({
   help: '<b>Dile al escarabajo</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>🟤 <b>rueda</b> / roll · 🌙 <b>noche</b> / night · 💪 <b>fuerza</b> / strong<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🟤 eliges hacia dónde rueda: toca el botón y luego el piso. 📏 cambia el tamaño: ¡prueba el tamaño real!</small>',
   onPlace, onButton, onTap, command, update,
 });
+const P = palmMode(ra, {who: () => bug, K: 2, onClip: 'Quieta', moveClip: 'Paso',
+  txt: {start: '🖐️ Pon tu mano abierta, con la palma hacia arriba, cerca del escarabajo. Cuando veas lucecitas en tus dedos, quédate quieto…', seen: '✨ ¡Ya veo tu mano! Déjala abierta y quieta un momento…', jump: '🪲 ¡Allá va! Se sube a tu mano con sus patitas con ganchos.', on: '🪲 ¡Está en tu mano! Pesa menos que una hoja de papel… y puede empujar 1000 veces su peso.', off: '👋 Quitaste la mano y se bajó. Pon tu mano abierta otra vez cuando quieras.', fail: '😕 Tu teléfono no pudo activar la cámara para ver tu mano.', stop: '🖐️ Listo, se terminó el juego de la mano.', far: '🖐️ Acerca tu mano un poco más.'}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('escarabajo.glb').then(g => { bugG = g })]);
 
 function dungTexture() {
@@ -125,6 +128,7 @@ function update(dt) {
   if (night) night.position.copy(ra.camera.position);
 }
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'sonido') return buzz();
   if (id === 'noche' && night) return nightMode();
   if (busy) { say('🪲 Espera, está ocupado…'); return }

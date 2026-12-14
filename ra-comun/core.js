@@ -373,7 +373,7 @@ export class RA {
       else if (!this.placed) { this.reticle.visible = false; this.reticleOK = false } }
     if (frame && this.tapSource) { for (const res of frame.getHitTestResultsForTransientInput(this.tapSource)) { if (res.results.length) { const pose = res.results[0].getPose(r.xr.getReferenceSpace());
       const v = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix)); this.lastTap = {t: performance.now(), p: this.placed ? this.toWorld(v).setY(0) : this.firstPoint(v)} } } }
-    if (frame && this.placed && this.depthOn && this.cfg.occlusion !== false) this.updateDepth(frame);
+    if (frame && this.placed && this.depthOn && this.cfg.occlusion !== false) this.updateDepth(frame); else if (this.cfg.occlusion === false) OCC.uOcc.value = 0;   // turned off live (hand mode): stop hiding behind stale depth
     if (frame && this.placed && frame.detectedPlanes) this.updatePlanes(frame);
     if (frame && this.cfg.onXRFrame) this.cfg.onXRFrame(frame, r);
     this.micTick(dt); this.update(dt);

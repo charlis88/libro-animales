@@ -1,6 +1,7 @@
 // Camaleón en realidad aumentada: cambia al color que elijas, atrapa grillos con su lengua, sus ojos se mueven
 // cada uno por su lado y uno de ellos te sigue a ti.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
 
 let cham = null, chamG = null, cricketG = null, busy = false, cricket = null, tongue = null, palette = null;
 const say = t => ra.msg(t);
@@ -17,7 +18,7 @@ const ra = new RA({
   sizeMsg: {"Giant": "🔍 Giant chameleon! Now you can see its eyes and tongue up close."},
   realText: "🦎 It's about 45 cm (18 inches) long with its tail curled up. Its tongue is almost as long as its body!",
   viewDist: 1.2, viewH: .3, shadowSpan: .4, groundColor: 0x9aa36a, zoneR: 1.2,
-  buttons: [
+  buttons: [{id: 'mano', label: "🖐️ On your hand"}, 
     {id: 'color', label: "🎨 Colors"}, {id: 'grillo', label: "🦗 Cricket"}, {id: 'ojos', label: "👀 Eyes"},
     {id: 'enojo', label: "😠 Angry"},
   ],
@@ -32,6 +33,8 @@ const ra = new RA({
   help: "<b>Tell the chameleon</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieto · 🌿 <b>free</b> / libre<br>🎨 <b>red, blue, yellow, orange, pink, green</b> / rojo, azul…<br>🦗 <b>cricket</b> / grillo · 👀 <b>look at me</b> / mírame · 😠 <b>angry</b> / enojado<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🦗 you choose where to put the cricket: tap the button and then the floor. With 📏 you make it giant to see it up close.</small>",
   onPlace, onButton, onTap, command, update,
 });
+const P = palmMode(ra, {who: () => cham, K: 1, onClip: 'Quieta', moveClip: 'Paso',
+  txt: {start: "🖐️ Put your open hand, palm up, near the chameleon. When you see little lights on your fingers, hold still…", seen: "✨ I can see your hand! Keep it open and still for a moment…", jump: "🦎 It’s climbing onto your hand! It holds on with feet shaped like tongs.", on: "🦎 It’s on your hand! Watch how it moves each eye to look at you. If you move your hand away, it climbs down.", off: "👋 You moved your hand away and it climbed down. Put your open hand out again whenever you want.", fail: "😕 Your phone could not turn on the camera to see your hand.", stop: "🖐️ Done, the hand game is over.", far: "🖐️ Bring your hand a little closer."}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('camaleon.glb').then(g => { chamG = g }), ra.load('grillo.glb').then(g => { cricketG = g })]);
 
 // colour change: keep the skin pattern (brightness) and tint it with the chosen colour
@@ -137,6 +140,7 @@ function update(dt) {
 }
 
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'color') return showPalette();
   if (id === 'ojos') return lookAtMe();
   if (busy) { say("🦎 Wait, it's busy…"); return }

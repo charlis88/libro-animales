@@ -1,7 +1,8 @@
 // Zunzuncito (colibrí abeja) en realidad aumentada: el pájaro más pequeño del mundo.
 // Vuela quieto en el aire, toma néctar de la flor que pones, vuela hacia atrás y se posa en su nido diminuto.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
-import {flyer} from '../ra-comun/vuelo.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
+import {flyer} from '../ra-comun/vuelo.js?v=1797269388';
 
 let bird = null, birdG = null, florG = null, nestG = null, flower = null, nest = null, busy = false, F = null, nextHop = 3, sips = 0;
 const say = t => ra.msg(t);
@@ -17,7 +18,7 @@ const ra = new RA({
   sizeMsg: {"Big": "🔍 Big, so you can see it well.", "Giant": "😮 Giant! Look at its shiny red throat."},
   realText: "🐦 This is its real size: it's 5 or 6 cm (2 inches) long and weighs less than a coin!",
   viewDist: .45, viewH: .3, shadowSpan: .1, groundColor: 0x6e7f55, zoneR: .5,
-  buttons: [{id: 'flor', label: "🌺 Flower"}, {id: 'atras', label: "⏪ Backwards"}, {id: 'nido', label: "🪺 Nest"}, {id: 'sonido', label: "🔊 Sound"}],
+  buttons: [{id: 'mano', label: "🖐️ On your hand"}, {id: 'flor', label: "🌺 Flower"}, {id: 'atras', label: "⏪ Backwards"}, {id: 'nido', label: "🪺 Nest"}, {id: 'sonido', label: "🔊 Sound"}],
   commands: [
     ['food', ['flor', 'nectar', 'néctar', 'comida', 'flower', 'food', 'drink']],
     ['back', ['atras', 'atrás', 'reversa', 'back', 'backwards']],
@@ -26,6 +27,8 @@ const ra = new RA({
   help: "<b>Tell the hummingbird</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieto · 🌿 <b>free</b> / libre<br>🌺 <b>flower</b> / flor · ⏪ <b>back</b> / atrás · 🪺 <b>nest</b> / nido<br>🔊 <b>speak</b> / habla<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🌺 and 🪺 you choose the spot: tap the button and then the floor or the table. 📏 changes the size: try the real size!</small>",
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
+const P = palmMode(ra, {who: () => bird, K: 1.2, fly: true, reach: 3, onClip: 'Posado', jumpClip: 'Volar', jumpTs: 3, onJump: () => ra.play('hum', .3), onLand: () => ra.stop('hum'), onOff: () => { bird.set('fly'); F.vel.set(0, 0, 0); F.tgt = null; ra.play('hum', .25) }, onStop: () => { bird.set('fly'); F.vel.set(0, 0, 0); F.tgt = null },
+  txt: {start: "🖐️ Put your open hand out, palm up. When you see little lights on your fingers, hold still… the hummingbird will fly to you!", seen: "✨ I can see your hand! Keep it open and still for a moment…", jump: "🐦 It’s flying to your hand!", on: "🐦 It landed on your hand! It weighs less than a coin. If you move your hand away, it flies off.", off: "👋 You moved your hand away and it climbed down. Put your open hand out again whenever you want.", fail: "😕 Your phone could not turn on the camera to see your hand.", stop: "🖐️ Done, the hand game is over.", far: "🖐️ Bring your hand a little closer."}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('colibri.glb').then(g => { birdG = g }), ra.load('flor.glb').then(g => { florG = g }), ra.load('nido.glb').then(g => { nestG = g })]);
 ra.SND.hum.loop = true;
 
@@ -36,7 +39,7 @@ function onPlace(p, yaw) {
   bird.pos.copy(p); bird.yaw = yaw; bird.home = p.clone(); ra.world.add(bird.obj); bird.set('fly'); bird.to('Quieta', 0, 3);
   ra.setScale(BIG); bird.yOff = H(.9); bird.free = true;
   F = flyer(ra, bird, {speed: .35, accel: 4, turn: 6, minY: .005, near: .004});
-  bird.custom = dt => { F.update(dt); if (bird.state === 'fly') { const s = F.speedNow(); bird.to(s > .12 ? 'Volar' : 'Quieta', .25, 3) } };
+  bird.custom = dt => { if (bird.riding) return; F.update(dt); if (bird.state === 'fly') { const s = F.speedNow(); bird.to(s > .12 ? 'Volar' : 'Quieta', .25, 3) } };
   ra.play('hum', .25);
   say("🐦 A bee hummingbird! It's the smallest bird in the world. Its wings beat 80 times per second! That's why they buzz like a bee.");
 }
@@ -100,6 +103,7 @@ function update(dt) {
   if ((nextHop -= dt) < 0) { nextHop = rnd(2.5, 5); F.to(F.randomPoint(.5, 1.4, .9), null, {speed: rnd(.2, .45)}) }   // darts from spot to spot, then hovers
 }
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'sonido') return call();
   if (busy) { say("🐦 Wait, it's busy…"); return }
   if (id === 'flor') ra.ask('flor', "Tap the floor or the table where you want to put the flower");

@@ -1,5 +1,6 @@
 // Rana goliat en realidad aumentada: salto gigante, atrapa grillos con la lengua, se baña en un charco, silba.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
 
 let frog = null, frogG = null, cricketG = null, busy = false, cricket = null, tongue = null, pond = null, leapMove = null;
 const say = t => ra.msg(t);
@@ -15,7 +16,7 @@ const ra = new RA({
   sizeMsg: {'Gigante': '🔍 ¡Rana gigante! Así ves de cerca su piel y sus ojos.'},
   realText: '🐸 Mide 32 cm sin las patas… ¡con las patas estiradas, casi 80 cm! Pesa como un gato.',
   viewDist: 1.6, viewH: .35, shadowSpan: .5, groundColor: 0x7d8a5a, zoneR: 1.8,
-  buttons: [
+  buttons: [{id: 'mano', label: '🖐️ A tu mano'}, 
     {id: 'salto', label: '🐸 Salto'}, {id: 'grillo', label: '🦗 Grillo'}, {id: 'charco', label: '💧 Charco'}, {id: 'silbido', label: '🎵 Silbido'},
   ],
   commands: [
@@ -26,6 +27,8 @@ const ra = new RA({
   help: '<b>Dile a la rana</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🌿 <b>libre</b> / free<br>🐸 <b>salta</b> / jump · 🦗 <b>grillo</b> / cricket · 💧 <b>charco</b> / pond<br>🎵 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🦗 y 💧 eliges el lugar: toca el botón y luego el piso.</small>',
   onPlace, onButton, onTap, command, update,
 });
+const P = palmMode(ra, {who: () => frog, K: 0.6, onClip: 'Quieta', jumpClip: 'Salto',
+  txt: {start: '🖐️ Pon tu mano abierta, con la palma hacia arriba, cerca de la rana. Cuando veas lucecitas en tus dedos, quédate quieto…', seen: '✨ ¡Ya veo tu mano! Déjala abierta y quieta un momento…', jump: '🐸 ¡Boing! Salta a tu mano.', on: '🐸 ¡Está en tu mano! Esta es una rana bebé: ¡una rana goliat grande no cabría en tu mano, pesa como un gato!', off: '👋 Quitaste la mano y se bajó. Pon tu mano abierta otra vez cuando quieras.', fail: '😕 Tu teléfono no pudo activar la cámara para ver tu mano.', stop: '🖐️ Listo, se terminó el juego de la mano.', far: '🖐️ Acerca tu mano un poco más.'}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('rana.glb').then(g => { frogG = g }), ra.load('grillo.glb').then(g => { cricketG = g })]);
 
 function onPlace(p, yaw) {
@@ -116,6 +119,7 @@ function update(dt) {
 }
 
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'silbido') return whistle();
   if (busy) { say('🐸 Espera, está ocupada…'); return }
   if (id === 'salto') leap();

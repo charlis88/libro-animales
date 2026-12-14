@@ -1,5 +1,6 @@
 // Rana goliat en realidad aumentada: salto gigante, atrapa grillos con la lengua, se baña en un charco, silba.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
 
 let frog = null, frogG = null, cricketG = null, busy = false, cricket = null, tongue = null, pond = null, leapMove = null;
 const say = t => ra.msg(t);
@@ -15,7 +16,7 @@ const ra = new RA({
   sizeMsg: {"Giant": "🔍 Giant frog! Now you can see its skin and eyes up close."},
   realText: "🐸 It's 32 cm (1 foot) long without its legs… with its legs stretched out, almost 80 cm (2.5 feet)! It weighs as much as a cat.",
   viewDist: 1.6, viewH: .35, shadowSpan: .5, groundColor: 0x7d8a5a, zoneR: 1.8,
-  buttons: [
+  buttons: [{id: 'mano', label: "🖐️ On your hand"}, 
     {id: 'salto', label: "🐸 Jump"}, {id: 'grillo', label: "🦗 Cricket"}, {id: 'charco', label: "💧 Pond"}, {id: 'silbido', label: "🎵 Whistle"},
   ],
   commands: [
@@ -26,6 +27,8 @@ const ra = new RA({
   help: "<b>Tell the frog</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieta · 🌿 <b>free</b> / libre<br>🐸 <b>jump</b> / salta · 🦗 <b>cricket</b> / grillo · 💧 <b>pond</b> / charco<br>🎵 <b>speak</b> / habla<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🦗 and 💧 you choose the spot: tap the button and then the floor.</small>",
   onPlace, onButton, onTap, command, update,
 });
+const P = palmMode(ra, {who: () => frog, K: 0.6, onClip: 'Quieta', jumpClip: 'Salto',
+  txt: {start: "🖐️ Put your open hand, palm up, near the frog. When you see little lights on your fingers, hold still…", seen: "✨ I can see your hand! Keep it open and still for a moment…", jump: "🐸 Boing! It jumps onto your hand.", on: "🐸 It’s on your hand! This is a baby frog: a grown goliath frog wouldn’t fit in your hand, it weighs as much as a cat!", off: "👋 You moved your hand away and it climbed down. Put your open hand out again whenever you want.", fail: "😕 Your phone could not turn on the camera to see your hand.", stop: "🖐️ Done, the hand game is over.", far: "🖐️ Bring your hand a little closer."}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('rana.glb').then(g => { frogG = g }), ra.load('grillo.glb').then(g => { cricketG = g })]);
 
 function onPlace(p, yaw) {
@@ -116,6 +119,7 @@ function update(dt) {
 }
 
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'silbido') return whistle();
   if (busy) { say("🐸 Wait, it's busy…"); return }
   if (id === 'salto') leap();

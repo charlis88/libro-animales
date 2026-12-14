@@ -1,6 +1,7 @@
 // Caracol de jardín en realidad aumentada: come lechuga, se esconde en su concha (también si lo tocas),
 // haces llover y sale feliz, y deja su rastro brillante de baba por donde pasa.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
 
 let snail = null, snailG = null, leafG = null, leaf = null, busy = false, rain = null, rainT = 0, trail = [], lastTrail = null;
 const say = t => ra.msg(t);
@@ -16,7 +17,7 @@ const ra = new RA({
   sizeMsg: {"Big": "🔍 Big, so you can see it well.", "Giant": "😮 Giant! Look at its little eyes on the tips of its long horns."},
   realText: "🐌 This is its real size: it fits in the palm of your hand!",
   viewDist: .35, viewH: .05, shadowSpan: .12, groundColor: 0x7d6a4f, zoneR: .25,
-  buttons: [{id: 'lechuga', label: "🥬 Lettuce"}, {id: 'esconder', label: "🐌 Hide"}, {id: 'lluvia', label: "🌧️ Rain"}],
+  buttons: [{id: 'mano', label: "🖐️ On your hand"}, {id: 'lechuga', label: "🥬 Lettuce"}, {id: 'esconder', label: "🐌 Hide"}, {id: 'lluvia', label: "🌧️ Rain"}],
   commands: [
     ['food', ['lechuga', 'hoja', 'comida', 'lettuce', 'leaf', 'food']],
     ['hide', ['escondete', 'escóndete', 'esconder', 'concha', 'hide', 'shell']],
@@ -25,6 +26,8 @@ const ra = new RA({
   help: "<b>Tell the snail</b> (English or Spanish):<br>🐾 <b>come</b> / ven · 🧍 <b>stay</b> / quieto · 🌿 <b>free</b> / libre<br>🥬 <b>food</b> / lechuga · 🐌 <b>hide</b> / escóndete · 🌧️ <b>rain</b> / lluvia<br><small>Tap 🇺🇸/🇪🇸 to change the language it listens to. With 🥬 you choose where to put the leaf: tap the button and then the floor. If you touch the snail, it hides! 📏 changes the size.</small>",
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
+const P = palmMode(ra, {who: () => snail, K: 1.3, onClip: 'Paso', moveClip: 'Paso', onClosed: closed => { if (closed && snail.curName !== 'Escondido') snail.to('Escondido', .25); else if (!closed && snail.curName === 'Escondido') snail.to('Paso', .8) },
+  txt: {start: "🖐️ Put your open hand, palm up, near the snail. When you see little lights on your fingers, hold still…", seen: "✨ I can see your hand! Keep it open and still for a moment…", jump: "🐌 It’s going to climb onto your hand! Slowly, like a good snail…", on: "🐌 It’s on your hand! Does it tickle? If you close your hand, it hides in its shell. If you move your hand away, it climbs down.", off: "👋 You moved your hand away and it climbed down. Put your open hand out again whenever you want.", fail: "😕 Your phone could not turn on the camera to see your hand.", stop: "🖐️ Done, the hand game is over.", far: "🖐️ Bring your hand a little closer."}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('caracol.glb').then(g => { snailG = g }), ra.load('lechuga.glb').then(g => { leafG = g })]);
 
 function onPlace(p, yaw) {
@@ -99,6 +102,7 @@ function onFreeTap(p) {
 }
 function update(dt) { trailStep(dt); rainStep(dt) }
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (busy) { say("🐌 Wait, it's busy… snails go slowly!"); return }
   if (id === 'lechuga') ra.ask('lechuga', "Tap the floor where you want to put the lettuce");
   else if (id === 'esconder') hide(false);

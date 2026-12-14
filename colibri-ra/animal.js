@@ -1,7 +1,8 @@
 // Zunzuncito (colibrí abeja) en realidad aumentada: el pájaro más pequeño del mundo.
 // Vuela quieto en el aire, toma néctar de la flor que pones, vuela hacia atrás y se posa en su nido diminuto.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797268984';
-import {flyer} from '../ra-comun/vuelo.js?v=1797268984';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797269388';
+import {palmMode} from '../ra-comun/palma.js';
+import {flyer} from '../ra-comun/vuelo.js?v=1797269388';
 
 let bird = null, birdG = null, florG = null, nestG = null, flower = null, nest = null, busy = false, F = null, nextHop = 3, sips = 0;
 const say = t => ra.msg(t);
@@ -17,7 +18,7 @@ const ra = new RA({
   sizeMsg: {'Grande': '🔍 Grande, para verlo bien.', 'Gigante': '😮 ¡Gigante! Mira su cuello rojo brillante.'},
   realText: '🐦 Este es su tamaño real: ¡mide 5 o 6 cm y pesa menos que una moneda!',
   viewDist: .45, viewH: .3, shadowSpan: .1, groundColor: 0x6e7f55, zoneR: .5,
-  buttons: [{id: 'flor', label: '🌺 Flor'}, {id: 'atras', label: '⏪ Hacia atrás'}, {id: 'nido', label: '🪺 Nido'}, {id: 'sonido', label: '🔊 Sonido'}],
+  buttons: [{id: 'mano', label: '🖐️ A tu mano'}, {id: 'flor', label: '🌺 Flor'}, {id: 'atras', label: '⏪ Hacia atrás'}, {id: 'nido', label: '🪺 Nido'}, {id: 'sonido', label: '🔊 Sonido'}],
   commands: [
     ['food', ['flor', 'nectar', 'néctar', 'comida', 'flower', 'food', 'drink']],
     ['back', ['atras', 'atrás', 'reversa', 'back', 'backwards']],
@@ -26,6 +27,8 @@ const ra = new RA({
   help: '<b>Dile al colibrí</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieto</b> / stay · 🌿 <b>libre</b> / free<br>🌺 <b>flor</b> / flower · ⏪ <b>atrás</b> / back · 🪺 <b>nido</b> / nest<br>🔊 <b>habla</b> / speak<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha. Con 🌺 y 🪺 eliges el lugar: toca el botón y luego el piso o la mesa. 📏 cambia el tamaño: ¡prueba el tamaño real!</small>',
   onPlace, onButton, onTap, onFreeTap, command, update,
 });
+const P = palmMode(ra, {who: () => bird, K: 1.2, fly: true, reach: 3, onClip: 'Posado', jumpClip: 'Volar', jumpTs: 3, onJump: () => ra.play('hum', .3), onLand: () => ra.stop('hum'), onOff: () => { bird.set('fly'); F.vel.set(0, 0, 0); F.tgt = null; ra.play('hum', .25) }, onStop: () => { bird.set('fly'); F.vel.set(0, 0, 0); F.tgt = null },
+  txt: {start: '🖐️ Pon tu mano abierta, con la palma hacia arriba. Cuando veas lucecitas en tus dedos, quédate quieto… ¡el colibrí viene volando!', seen: '✨ ¡Ya veo tu mano! Déjala abierta y quieta un momento…', jump: '🐦 ¡Viene volando a tu mano!', on: '🐦 ¡Se posó en tu mano! Pesa menos que una moneda. Si quitas la mano, se va volando.', off: '👋 Quitaste la mano y se bajó. Pon tu mano abierta otra vez cuando quieras.', fail: '😕 Tu teléfono no pudo activar la cámara para ver tu mano.', stop: '🖐️ Listo, se terminó el juego de la mano.', far: '🖐️ Acerca tu mano un poco más.'}});   // 🖐️ the animal jumps onto the child's open hand
 ra.cfg.ready = Promise.all([ra.load('colibri.glb').then(g => { birdG = g }), ra.load('flor.glb').then(g => { florG = g }), ra.load('nido.glb').then(g => { nestG = g })]);
 ra.SND.hum.loop = true;
 
@@ -36,7 +39,7 @@ function onPlace(p, yaw) {
   bird.pos.copy(p); bird.yaw = yaw; bird.home = p.clone(); ra.world.add(bird.obj); bird.set('fly'); bird.to('Quieta', 0, 3);
   ra.setScale(BIG); bird.yOff = H(.9); bird.free = true;
   F = flyer(ra, bird, {speed: .35, accel: 4, turn: 6, minY: .005, near: .004});
-  bird.custom = dt => { F.update(dt); if (bird.state === 'fly') { const s = F.speedNow(); bird.to(s > .12 ? 'Volar' : 'Quieta', .25, 3) } };
+  bird.custom = dt => { if (bird.riding) return; F.update(dt); if (bird.state === 'fly') { const s = F.speedNow(); bird.to(s > .12 ? 'Volar' : 'Quieta', .25, 3) } };
   ra.play('hum', .25);
   say('🐦 ¡Un zunzuncito! Es el pájaro más pequeño del mundo. Sus alas baten ¡80 veces por segundo! Por eso suenan como una abeja.');
 }
@@ -100,6 +103,7 @@ function update(dt) {
   if ((nextHop -= dt) < 0) { nextHop = rnd(2.5, 5); F.to(F.randomPoint(.5, 1.4, .9), null, {speed: rnd(.2, .45)}) }   // darts from spot to spot, then hovers
 }
 function onButton(id) {
+  if (id === 'mano') return P.toggle(); if (P.active) P.stop();
   if (id === 'sonido') return call();
   if (busy) { say('🐦 Espera, está ocupado…'); return }
   if (id === 'flor') ra.ask('flor', 'Toca el piso o la mesa donde quieres poner la flor');
