@@ -19,12 +19,13 @@ export function udder(mom, o = {}) {
   const g = new THREE.Group(); const [x, y, z] = o.pos, [sx, sy, sz] = o.size || [.12, .07, .12];
   let skin = new THREE.MeshStandardMaterial({color: o.color || 0xd8c3a8, roughness: .75});
   if (o.skin) mom.obj.traverse(q => { if (q.isMesh && q.material && q.material.map && skin.map == null) { skin = q.material.clone(); skin.color = new THREE.Color(o.color || 0xffffff) } });   // mother's own skin texture
-  const teatM = new THREE.MeshStandardMaterial({color: o.teatColor || 0xb08a80, roughness: .6});
+  const teatM = o.skin && o.teatSkin !== false ? skin.clone() : new THREE.MeshStandardMaterial({color: o.teatColor || 0xb08a80, roughness: .6}); if (o.skin && o.teatSkin !== false) teatM.color = new THREE.Color(o.teatColor || 0xd8b8a8);
   const bag = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin); bag.scale.set(sx, sy, sz); bag.castShadow = true; g.add(bag);
   const n = o.teats || 4, tl = o.teatLen || sy * .55, tr = o.teatR || sy * .16; g.userData.teats = [];
   for (let i = 0; i < n; i++) {
     const a = n === 2 ? (i ? 1 : -1) * Math.PI / 2 : Math.PI / 4 + i * Math.PI / 2, px = Math.sin(a) * sx * .5, pz = Math.cos(a) * sz * .5;
-    const t = new THREE.Mesh(new THREE.CapsuleGeometry(tr, tl, 4, 10), teatM); t.position.set(px, -sy * .82 - tl * .3, pz); t.castShadow = true; g.add(t);
+    const pts = []; for (let j = 0; j <= 8; j++) { const u = j / 8; pts.push(new THREE.Vector2(tr * (1.5 - .6 * u) * (u > .85 ? Math.sqrt(Math.max(0, 1 - ((u - .85) / .15) ** 2)) : 1), tl / 2 - u * (tl + tr))) }
+    const t = new THREE.Mesh(o.teatShape === 'capsule' ? new THREE.CapsuleGeometry(tr, tl, 4, 10) : new THREE.LatheGeometry(pts, 12), teatM); t.position.set(px, -sy * .82 - tl * .3, pz); t.castShadow = true; g.add(t);
     const tip = new THREE.Object3D(); tip.position.set(px, -sy * .82 - tl * .85 - tr, pz); g.add(tip); g.userData.teats.push(tip);
   }
   g.position.set(x, y, z); (o.parent ? mom.obj.getObjectByName(o.parent) || mom.obj : mom.obj).add(g);
@@ -33,14 +34,15 @@ export function udder(mom, o = {}) {
 
 // Keep the baby's mouth on the teat: slide the baby (and nudge its height) a little each frame.
 export function latch(ra, baby, mouth, target, o = {}) {
-  const k = o.k || 5, maxY = o.maxY ?? .12; baby.yOff = baby.yOff || 0;
+  const k = o.k || 5, maxY = o.maxY ?? .12; baby.yOff = baby.yOff || 0; let T = 0;   // o.inside: metres the teat goes into the mouth; o.suck: suckling pump amplitude
   const bend = (o.bend || []).map(b => ({bone: baby.obj.getObjectByName(b[0]), ax: b[1], max: b[2]})); let a = 0;
   const f = dt => {
     for (const b of bend) {   // stretch the neck up toward the teat, on top of the clip (undo our last change if the clip didn't reset the bone)
       if (b.q && b.bone.quaternion.equals(b.q)) b.bone.rotation[b.ax] -= b.add || 0;
       b.add = b.max * a; b.bone.rotation[b.ax] += b.add; b.q = b.bone.quaternion.clone() }
     baby.obj.updateMatrixWorld(true);
-    const m = ra.world.worldToLocal(mouth.at()), t = ra.world.worldToLocal(target()); const d = t.sub(m), s = Math.min(1, dt * k);
+    T += dt; const tw = target().add(new THREE.Vector3(0, (o.inside || 0) + (o.suck || 0) * Math.sin(T * 11), 0));
+    const m = ra.world.worldToLocal(mouth.at()), t = ra.world.worldToLocal(tw); const d = t.sub(m), s = Math.min(1, dt * k);
     baby.pos.x += d.x * s; baby.pos.z += d.z * s;
     if (bend.length) a = THREE.MathUtils.clamp(a + d.y * s * (o.bendGain || 8), 0, 1);
     if (o.lift !== false) baby.yOff = THREE.MathUtils.clamp(baby.yOff + d.y * s, -maxY, maxY) };

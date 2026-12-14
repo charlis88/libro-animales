@@ -33,8 +33,8 @@ export function finder(getCam, getPos, o = {}) {
       let dx = c.x, dy = -c.y;
       if (c.z > 0) { dy = Math.min(dy, 0) * .3; if (Math.abs(dx) < .05) dx = .05 }   // behind you: point left/right
       const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
-      const mx = W / 2 - 48, my = H / 2 - 110, s = Math.min(mx / Math.max(1e-3, Math.abs(dx)), my / Math.max(1e-3, Math.abs(dy)));
-      x = W / 2 + dx * s; y = H / 2 + 20 + dy * s; ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      const mx = W / 2 - 48, my = Math.max(60, (H - 270) / 2), cy = 120 + my, s = Math.min(mx / Math.max(1e-3, Math.abs(dx)), my / Math.max(1e-3, Math.abs(dy)));
+      x = W / 2 + dx * s; y = cy + dy * s; ang = Math.atan2(dy, dx) * 180 / Math.PI;
       const pulse = 1 + .12 * Math.sin(t * 6); arrow.style.scale = pulse;
     }
     if (!shown) { el.style.display = 'block'; shown = true }

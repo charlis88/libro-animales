@@ -5,9 +5,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797279531';
-import {narrator} from './voz.js?v=1797279531';
-import {finder} from './flecha.js?v=1797279531';
+import {liveLang} from './idioma.js?v=1797281547';
+import {narrator} from './voz.js?v=1797281547';
+import {finder} from './flecha.js?v=1797281547';
 const PAGE_LANG = 'en';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -396,7 +396,7 @@ export class RA {
     for (const c of this.creatures) c.update(dt);
     for (const f of this.tickers) f(dt);
     if (!this.find && this.cfg.finder !== false) this.find = finder(() => this.camera, () => { const a = this.cfg.findWho ? this.cfg.findWho() : this.creatures[0];
-      return a && a.obj ? a.obj.getWorldPosition(this._fp || (this._fp = new THREE.Vector3())) : null }, {emoji: this.cfg.emoji, top: () => (this.cfg.viewH || 1) * this.k, near: () => (this.cfg.findNear || 0) * this.k});   // arrow to the animal when it is out of view
+      return a && a.obj ? a.obj.getWorldPosition(this._fp || (this._fp = new THREE.Vector3())) : null }, {emoji: this.cfg.emoji, top: () => (this.cfg.viewH || 1) * this.k, near: () => (this.cfg.findNear || 2.5 + (this.cfg.viewH || 1) * .5) * this.k});   // arrow to the animal when it is out of view
     if (this.find) this.find(dt);
     this.stepSounds();
     if ((this.occT -= dt) < 0) { this.occT = 1; occlude(this.world) }   // new props/animals get furniture occlusion too

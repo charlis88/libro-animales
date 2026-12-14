@@ -1,5 +1,5 @@
 // Jirafa en realidad aumentada: hojas de acacia en lo alto (lengua larga), beber abriendo las patas, cría que mama, galope.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797279531';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797281547';
 import {snoutOf, udder, latch, milk} from '../ra-comun/leche.js?v=5';
 
 let UD = null, mom = null, calf = null, momG, calfG, acaciaG, troncoG, aguaG;
@@ -40,7 +40,7 @@ function onPlace(p, yaw) {
   mom = ra.creature(momG, {walkSpeed: .7, run: 'Galope', runSpeed: 4.2, turn: .9, accel: .8, wander: 4});
   mom.pos.copy(p); mom.yaw = yaw; mom.home = p.clone(); ra.world.add(mom.obj); mom.to('Quieta', 0);
   calf = ra.creature(calfG, {walkSpeed: .27, run: 'Galope', runSpeed: 1.6, turn: 2, accel: 1.4, wander: 2, once: ['Brinco']});
-  UD = udder(mom, {pos: [0, 1.87, -.95], size: [.1, .065, .11], color: 0xe6d6bd, teatColor: 0xa9877c});   // udder between the hind legs
+  UD = udder(mom, {pos: [0, 1.9, -.95], size: [.075, .045, .085], teatLen: .035, teatR: .011, skin: true, color: 0xf0e2cf, teatColor: 0xe0bfae});   // udder between the hind legs
   calf.pos.copy(mom.local(1.4, 0, -.6)); calf.yaw = yaw; ra.world.add(calf.obj); calf.to('Quieta', 0); calfFollow();
   // purple tongue (giraffes have a 45-50 cm dark tongue)
   const tg = new THREE.Mesh(new THREE.CapsuleGeometry(.035, .4, 6, 12).rotateX(Math.PI / 2).translate(0, 0, .22), new THREE.MeshStandardMaterial({color: 0x3a2744, roughness: .45}));
@@ -97,7 +97,7 @@ function nurse() {
   calf.goto(spot, () => { calf.turnTo(mom.local(-.15, 0, -1.5), () => {
     const mouth = snoutOf(calf), m0 = mouth.at();
     const tip = UD.userData.teats.reduce((a, t) => t.getWorldPosition(new THREE.Vector3()).distanceTo(m0) < a.getWorldPosition(new THREE.Vector3()).distanceTo(m0) ? t : a);
-    const L = latch(ra, calf, mouth, () => tip.getWorldPosition(new THREE.Vector3()), {k: 3, maxY: .04, bend: [['n0', 'x', -.5], ['n1', 'x', -.3]]});
+    const L = latch(ra, calf, mouth, () => tip.getWorldPosition(new THREE.Vector3()), {k: 3, maxY: .04, inside: .03, suck: .008, bend: [['n0', 'x', -.5], ['n1', 'x', -.3]]});
     const M = milk(ra, () => mouth.at(), {every: .9});
     say("🍼 The calf is drinking milk from its mom's teats! Stand under the giraffe and look up: you'll see the little drops of milk!");
     ra.playLoop('mamar', .9); calf.act('Mamar', 18, () => { L.stop(); M.stop(); ra.stop('mamar'); busy = ra.busy = false; mom.free = true; rest(mom); calfFollow(); say("🦒 Full tummy! Now the calf wants to play.") },
