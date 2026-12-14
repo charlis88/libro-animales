@@ -22,6 +22,7 @@ canvas{display:block}
 #exit{position:absolute;left:12px;top:64px;padding:8px 12px;font-size:14px}
 #bLang{position:absolute;right:66px;top:66px;padding:8px 10px;font-size:20px}
 #bHelp{position:absolute;right:12px;top:118px;padding:8px 12px;font-size:14px}
+#bZone{position:absolute;left:12px;top:118px;padding:8px 12px;font-size:14px}
 #guide{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:86%}
 #gIcon{font-size:64px;animation:sway 1.6s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 #gIcon.tap{animation:tap 1s ease-in-out infinite}
@@ -56,6 +57,7 @@ canvas{display:block}
   <div id="help" class="hide"></div>
   <button class="b" id="bLang">🇪🇸</button>
   <button class="b" id="bHelp">🗣️ Órdenes</button>
+  <button class="b" id="bZone">📐 Zona de juego</button>
   <div id="bar">
     <button class="b" id="bFood">🍖 Echar comida</button>
     <button class="b" id="bGaz">🦌 Soltar gacela</button>
@@ -178,10 +180,22 @@ function segDist(px,pz,w){const dx=w.bx-w.ax,dz=w.bz-w.az,L=dx*dx+dz*dz||1e-6;le
 function crossesWall(a,b){for(const w of WALLS.values()){const d1=(b.x-a.x)*(w.az-a.z)-(b.z-a.z)*(w.ax-a.x),d2=(b.x-a.x)*(w.bz-a.z)-(b.z-a.z)*(w.bx-a.x),
   d3=(w.bx-w.ax)*(a.z-w.az)-(w.bz-w.az)*(a.x-w.ax),d4=(w.bx-w.ax)*(b.z-w.az)-(w.bz-w.az)*(b.x-w.ax);if(d1*d2<0&&d3*d4<0)return true}return false}
 // move A by (dx,dz); if the body or the nose would get into a wall, slide along it and turn to follow it
+// ---- play zone: polygon on the floor where the animal roams freely (default: circle of 3 m) ----
+let ZONE=[],ZSEG=[],zoneOn=false;
+function setZone(pts){ZONE=pts.map(p=>p.clone().setY(0));ZSEG=ZONE.map((a,i)=>{const b=ZONE[(i+1)%ZONE.length];return {ax:a.x,az:a.z,bx:b.x,bz:b.z}})}
+function circleZone(c,r){const pts=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2;pts.push(new THREE.Vector3(c.x+Math.sin(a)*r,0,c.z+Math.cos(a)*r))}setZone(pts)}
+function inZone(p){if(ZONE.length<3)return true;let c=false;for(let i=0,j=ZONE.length-1;i<ZONE.length;j=i++){const a=ZONE[i],b=ZONE[j];
+  if(((a.z>p.z)!==(b.z>p.z))&&(p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x))c=!c}return c}
+function zoneCenter(){const c=new THREE.Vector3();for(const p of ZONE)c.add(p);return ZONE.length?c.multiplyScalar(1/ZONE.length):C.home.clone()}
+function zoneInR(c){let m=1e9;for(const w of ZSEG)m=Math.min(m,segDist(c.x,c.z,w)[0]);return ZONE.length?m:3}
+function randomInZone(){const c=zoneCenter();let r=0;for(const p of ZONE)r=Math.max(r,p.distanceTo(c));
+  for(let i=0;i<30;i++){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*r;const t=c.clone().add(new THREE.Vector3(Math.sin(a)*d,0,Math.cos(a)*d));
+    if(inZone(t)&&zoneInR(t)>0.5&&!crossesWall(cheetah.pos,t))return t}return c}
 function stepMove(A,dx,dz,nose=0.75,rad=0.32){
-  if(!WALLS.size){A.pos.x+=dx;A.pos.z+=dz;return false}
+  const segs=[...WALLS.values()];if(zoneOn&&A===cheetah&&inZone(cheetah.pos))segs.push(...ZSEG);
+  if(!segs.length){A.pos.x+=dx;A.pos.z+=dz;return false}
   let hit=false;
-  for(const w of WALLS.values()){
+  for(const w of segs){
     for(const off of [0,nose*0.5,nose]){
       const px=A.pos.x+Math.sin(A.yaw)*off+dx,pz=A.pos.z+Math.cos(A.yaw)*off+dz;const [d,ox,oz]=segDist(px,pz,w);
       if(d<rad){const n=Math.hypot(ox,oz)||1;const nx=ox/n,nz=oz/n;const into=dx*nx+dz*nz;
@@ -227,7 +241,21 @@ function askTap(kind){pending=kind;$('bFood').classList.toggle('wait',kind==='fo
   guide('👆',kind==='food'?'Toca el piso donde quieres tirar la carne':'Toca el piso donde quieres soltar la gacela (lejos, en un lugar abierto)',true)}
 function guide(icon,text,tap){if(!icon){$('guide').classList.add('hide');return}$('guide').classList.remove('hide');$('gIcon').textContent=icon;$('gIcon').classList.toggle('tap',!!tap);$('gText').textContent=text}
 // p: point in world (floor) coordinates, or null if the tap missed the floor
+const zoneMarks=new THREE.Group();scene.add(zoneMarks);let zoneTmp=null;
+const markMat=new THREE.MeshBasicMaterial({color:0xffd36b});
+function drawZone(pts,closed){while(zoneMarks.children.length)zoneMarks.remove(zoneMarks.children[0]);zoneMarks.position.copy(world.position);
+  for(const q of pts){const m=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.35,10),markMat);m.position.set(q.x,.175,q.z);zoneMarks.add(m)}
+  if(pts.length>1){const g=new THREE.BufferGeometry().setFromPoints((closed?[...pts,pts[0]]:pts).map(q=>new THREE.Vector3(q.x,.02,q.z)));zoneMarks.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffd36b})))}}
+function zoneButton(){
+  if(!placed)return;
+  if(!zoneTmp){zoneTmp=[];pending='zone';$('bZone').textContent='✓ Listo';$('bZone').classList.add('wait');
+    guide('👆','Toca 3 o 4 esquinas del espacio libre donde puede correr',true);return}
+  if(zoneTmp.length>=3){setZone(zoneTmp);drawZone(zoneTmp,true);msg('📐 ¡Zona lista! Aquí va a andar y correr sola.');setTimeout(()=>drawZone([],false),3500)}
+  else{drawZone([],false);msg('📐 Zona cancelada (hacen falta 3 esquinas).')}
+  zoneTmp=null;pending=null;guide(null);$('bZone').textContent='📐 Zona de juego';$('bZone').classList.remove('wait')}
 function onFloorTap(p){
+  if(pending==='zone'){if(p){zoneTmp.push(p.clone().setY(0));drawZone(zoneTmp,false);
+      if(zoneTmp.length>=3)guide('👆','Toca otra esquina, o "✓ Listo" para terminar',true);if(zoneTmp.length>=6)zoneButton()}return}
   if(!placed){if(p)placeCheetah(p);else guide('📱','No encontré el piso ahí. Mueve el teléfono despacio y toca otra vez el piso.');return}
   if(!pending||!p)return;const k=pending;pending=null;guide(null);$('bFood').classList.remove('wait');$('bGaz').classList.remove('wait');
   if(k==='food')dropFood(p);else dropGazelle(p)}
@@ -261,25 +289,34 @@ function command(c){
     case 'sit':C.state='sit';C.t=0;msg('🐆 ¡Sentada! Así vigila la sabana.');break;
     case 'lie':C.state='lie';C.t=0;msg('😌 Se echa a descansar. Los guepardos descansan mucho después de correr.');break;
     case 'jump':C.state='jump';C.t=0;cheetah.speed=0;cheetah.to('Salto',.15);msg('🦘 ¡Salta! Puede saltar varios metros.');break;
-    case 'run':C.state='run';C.t=0;C.runC=cheetah.pos.clone().add(new THREE.Vector3(Math.cos(cheetah.yaw)*2.2,0,-Math.sin(cheetah.yaw)*2.2));C.runA=Math.atan2(cheetah.pos.x-C.runC.x,cheetah.pos.z-C.runC.z);msg('💨 ¡A correr! Necesita espacio.');break;
+    case 'run':startZoom(true);msg('💨 ¡A correr!');break;
     case 'speak':play('chirp');cheetah.to('Alerta',.3);if(C.state==='idle'||C.state==='wander'){C.state='stay';C.t=0}msg('🐆 Los guepardos no rugen: chillan como un pajarito.');break;
     case 'chase':if(gazelle&&(G.state==='graze')){C.state='chase';C.t=0;G.state='flee';G.t=0;msg('💨 ¡A correr! El guepardo es el animal más rápido de la tierra.')}else msg('🦌 Primero suelta una gacela con el botón 🦌.');break;
     case 'eat':if(C.meat){C.state='toFood';C.t=0}else dropFood();break;
     case 'free':C.state='idle';C.t=0;msg('🐾 Anda libre por ahí.');break;
   }}
-function wanderTarget(){let t;for(let i=0;i<8;i++){const a=Math.random()*Math.PI*2,r=.8+Math.random()*1.6;t=C.home.clone().add(new THREE.Vector3(Math.sin(a)*r,0,Math.cos(a)*r));if(!crossesWall(cheetah.pos,t))return t}return cheetah.pos.clone()}
+function startZoom(asked){
+  const c=ZONE.length>=3?zoneCenter():C.home.clone();const r=Math.max(.9,Math.min(4.5,(ZONE.length>=3?zoneInR(c):3)-0.7));
+  C.state='zoom';C.t=0;C.sinceZoom=0;C.runC=c;C.runR=r;C.zv=Math.min(7,2.2+r*1.3);C.zw=C.zv/r;C.zt=asked?6.5:4.5+Math.random()*3;
+  C.runA=Math.atan2(cheetah.pos.x-c.x,cheetah.pos.z-c.z);if(!asked&&!C.zoomSaid){C.zoomSaid=true;msg('💨 ¡Le dio por correr! A veces lo hace sola.')}}
+function wanderTarget(){if(ZONE.length>=3)return randomInZone();let t;for(let i=0;i<8;i++){const a=Math.random()*Math.PI*2,r=.8+Math.random()*1.6;t=C.home.clone().add(new THREE.Vector3(Math.sin(a)*r,0,Math.cos(a)*r));if(!crossesWall(cheetah.pos,t))return t}return cheetah.pos.clone()}
 
 function update(dt){
   if(!cheetah||!placed)return;
-  C.t+=dt;G.t+=dt;
+  C.t+=dt;G.t+=dt;C.sinceZoom=(C.sinceZoom||0)+dt;
+  zoneOn=['idle','wander','rest','zoom','run','stay','sit','lie','jump'].includes(C.state);
+  if(zoneOn&&ZONE.length>=3&&!inZone(cheetah.pos)&&['idle','wander'].includes(C.state)&&C.state!=='wander'){C.state='wander';C.t=0;C.target=zoneCenter()}
   const meatPt=()=>{const p=C.meat.position.clone();return p};
   switch(C.state){
     case 'idle':stopTo(cheetah,'Quieta',dt);
       if(C.t>7+Math.random()*0.02*60&&cheetah.speed<.05){const r=Math.random();C.t=0;
-        if(r<.55){C.state='wander';C.target=wanderTarget()}else if(r<.75){C.state='rest';C.restClip=Math.random()<.5?'Sentada':'Echada'}else{cheetah.to('Alerta',.4)}}
+        if(r<.25&&C.sinceZoom>18&&zoneInR(zoneCenter())>1.4){startZoom()}
+        else if(r<.65){C.state='wander';C.target=wanderTarget()}else if(r<.82){C.state='rest';C.restClip=Math.random()<.5?'Sentada':'Echada'}else{cheetah.to('Alerta',.4)}}
       break;
     case 'wander':{const d=moveToward(cheetah,C.target,WALK,1.2,dt,2);gaitFor(cheetah);if(d<.3||C.t>12){C.state='idle';C.t=0}break}
     case 'rest':stopTo(cheetah,C.restClip,dt);if(C.t>10){C.state='idle';C.t=0}break;
+    case 'zoom':{C.runA+=dt*C.zw;const tgt=C.runC.clone().add(new THREE.Vector3(Math.sin(C.runA)*C.runR,0,Math.cos(C.runA)*C.runR));
+      moveToward(cheetah,tgt,C.zv,6,dt,4.5);gaitFor(cheetah);if(C.t>C.zt){C.state='idle';C.t=0}break}
     case 'stay':{stopTo(cheetah,'Quieta',dt);break}
     case 'sit':stopTo(cheetah,'Sentada',dt);break;
     case 'lie':stopTo(cheetah,'Echada',dt);break;
@@ -409,7 +446,7 @@ function toWorld(v){const p=v.clone();world.worldToLocal(p);return p}
 function placeCheetah(p){
   // set the world floor at the hit point height
   world.position.y=p.y+world.position.y;reticlePos.y=0;
-  cheetah.pos.set(p.x,0,p.z);C.home=cheetah.pos.clone();cheetah.yaw=angTo(cheetah.pos,camFloorPos());guide(null);place(cheetah);world.add(cheetah.obj);placed=true;reticle.visible=false;
+  cheetah.pos.set(p.x,0,p.z);C.home=cheetah.pos.clone();if(ZONE.length<3)circleZone(C.home,3);cheetah.yaw=angTo(cheetah.pos,camFloorPos());guide(null);place(cheetah);world.add(cheetah.obj);placed=true;reticle.visible=false;
   msg('🐆 ¡Mírala! Mide casi 2 metros. Dile "¡ven!" o "come!" para llamarla.');play('chirp');startVoice()}
 
 // ---------- iPhone / no-WebXR path: 8th Wall engine (self-hosted, xr/) ----------
@@ -497,12 +534,13 @@ renderer.setAnimationLoop((t,frame)=>{
 $('bMic').onclick=startMic;
 setLang(lang);$('bLang').onclick=()=>setLang(lang.startsWith('en')?'es-US':'en-US');
 $('help').innerHTML='<b>Dile a la guepardo</b> (español o inglés):<br>🐾 <b>ven</b> / come · 🧍 <b>quieta</b> / stay · 🪑 <b>siéntate</b> / sit<br>😌 <b>échate</b> / down · 🦘 <b>salta</b> / jump · 💨 <b>corre</b> / run<br>🦌 <b>persíguela</b> / chase · 🔊 <b>habla</b> / speak · 🍖 <b>a comer</b> / eat<br>🌿 <b>libre</b> / free (anda sola)<br><small>Toca 🇪🇸/🇺🇸 para cambiar el idioma que escucha.</small>';
+$('bZone').onclick=zoneButton;
 $('bHelp').onclick=()=>$('help').classList.toggle('hide');$('help').onclick=()=>$('help').classList.add('hide');
 $('bAR').onclick=startAR;
 $('b3D').onclick=start3D;
 $('bFood').onclick=()=>dropFood();$('bGaz').onclick=()=>dropGazelle();$('bCall').onclick=()=>command('come');
 $('exit').onclick=()=>{if(eight){XR8.stop();location.reload()}else renderer.xr.getSession()?.end()};
-window.__dbg={THREE,WALLS,OCC,start8W,command,onFloorTap,findCmd,view(x,y,z,tx,ty,tz){camera.position.set(x,y,z);if(controls){controls.target.set(tx,ty,tz);controls.update()}},C,G,get cheetah(){return cheetah},get gazelle(){return gazelle},callCheetah,dropFood,dropGazelle,camera,world};
+window.__dbg={zoneButton,get ZONE(){return ZONE},THREE,WALLS,OCC,start8W,command,onFloorTap,findCmd,view(x,y,z,tx,ty,tz){camera.position.set(x,y,z);if(controls){controls.target.set(tx,ty,tz);controls.update()}},C,G,get cheetah(){return cheetah},get gazelle(){return gazelle},callCheetah,dropFood,dropGazelle,camera,world};
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function qlFallback(why){try{XR8&&XR8.stop()}catch(e){}const cv=$('xrcanvas');if(cv)cv.remove();
   $('ui').classList.add('hide');$('start').classList.remove('hide');$('bAR').disabled=false;
