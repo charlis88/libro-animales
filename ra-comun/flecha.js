@@ -21,9 +21,10 @@ export function finder(getCam, getPos, o = {}) {
     cam.updateMatrixWorld(); cam.getWorldPosition(cp);
     const dist = Math.hypot(p.x - cp.x, p.z - cp.z);
     c.copy(p).applyMatrix4(cam.matrixWorldInverse);           // camera space: -z is forward
-    v.copy(p); if (o.top) v.y += o.top(); v.project(cam);   // aim at the top of the animal
-    const W = innerWidth, H = innerHeight;
-    const inView = c.z < 0 && Math.abs(v.x) < .92 && Math.abs(v.y) < .88;
+    const top = o.top ? o.top() : 0; v.copy(p); v.y += top; v.project(cam);   // aim at the top of the animal
+    const W = innerWidth, H = innerHeight, on = q => q.z < 1 && Math.abs(q.x) < .92 && Math.abs(q.y) < .88;
+    const m = c.clone(); m.y += top * .5;   // middle of the body, camera space
+    const inView = c.z < 0 && (on(v) || on(m.clone().applyMatrix4(cam.projectionMatrix)) || on(c.clone().applyMatrix4(cam.projectionMatrix)));
     if (inView && dist < far) return hide();
     let x, y, ang;
     if (inView) {   // visible but far: little arrow above it, pointing down, bouncing

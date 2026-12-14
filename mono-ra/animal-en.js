@@ -1,5 +1,5 @@
 // Mono aullador en realidad aumentada: cambur, aullido, colgarse de la cola en una rama, bebé en la espalda que mama.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797277924';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core-en.js?v=1797278308';
 
 let mom = null, baby = null, momG, babyG, bananaG, ramaG;
 let banana = null, stand = null, busy = false, babyOn = 'floor', hanging = false;

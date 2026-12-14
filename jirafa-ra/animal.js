@@ -1,7 +1,8 @@
 // Jirafa en realidad aumentada: hojas de acacia en lo alto (lengua larga), beber abriendo las patas, cría que mama, galope.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797277924';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797278308';
+import {snoutOf, udder, latch, milk} from '../ra-comun/leche.js?v=2';
 
-let mom = null, calf = null, momG, calfG, acaciaG, troncoG, aguaG;
+let UD = null, mom = null, calf = null, momG, calfG, acaciaG, troncoG, aguaG;
 let tree = null, trough = null, busy = false, tongue = null, tongueOut = 0;
 const MOUTH_HI = {y: 4.85, z: 1.44}, MOUTH_LO = {y: .78, z: 1.17};   // from rig/jirafa.py (browse / drink poses)
 const say = t => ra.msg(t);
@@ -39,6 +40,7 @@ function onPlace(p, yaw) {
   mom = ra.creature(momG, {walkSpeed: .7, run: 'Galope', runSpeed: 4.2, turn: .9, accel: .8, wander: 4});
   mom.pos.copy(p); mom.yaw = yaw; mom.home = p.clone(); ra.world.add(mom.obj); mom.to('Quieta', 0);
   calf = ra.creature(calfG, {walkSpeed: .27, run: 'Galope', runSpeed: 1.6, turn: 2, accel: 1.4, wander: 2, once: ['Brinco']});
+  UD = udder(mom, {pos: [0, 1.87, -.95], size: [.1, .065, .11], color: 0xe6d6bd, teatColor: 0xa9877c});   // udder between the hind legs
   calf.pos.copy(mom.local(1.4, 0, -.6)); calf.yaw = yaw; ra.world.add(calf.obj); calf.to('Quieta', 0); calfFollow();
   // purple tongue (giraffes have a 45-50 cm dark tongue)
   const tg = new THREE.Mesh(new THREE.CapsuleGeometry(.035, .4, 6, 12).rotateX(Math.PI / 2).translate(0, 0, .22), new THREE.MeshStandardMaterial({color: 0x3a2744, roughness: .45}));
@@ -91,10 +93,15 @@ function drink() {
 function nurse() {
   if (busy) return; busy = ra.busy = true; mom.hold('Quieta'); mom.free = false;
   say('🍼 La cría va a tomar leche…');
-  const spot = mom.local(.62, 0, -.45);
-  calf.goto(spot, () => { calf.turnTo(mom.local(-.1, 0, -1.4), () => {
-    say('🍼 ¡Está mamando! La cría ya mide casi 2 metros al nacer, y toma leche hasta el año.');
-    ra.playLoop('mamar', .6); calf.act('Mamar', 10, () => { ra.stop('mamar'); busy = ra.busy = false; mom.free = true; rest(mom); calfFollow(); say('🦒 ¡Barriga llena! Ahora la cría quiere jugar.') })
+  const spot = mom.local(.5, 0, -.5);
+  calf.goto(spot, () => { calf.turnTo(mom.local(-.15, 0, -1.5), () => {
+    const mouth = snoutOf(calf), m0 = mouth.at();
+    const tip = UD.userData.teats.reduce((a, t) => t.getWorldPosition(new THREE.Vector3()).distanceTo(m0) < a.getWorldPosition(new THREE.Vector3()).distanceTo(m0) ? t : a);
+    const L = latch(ra, calf, mouth, () => tip.getWorldPosition(new THREE.Vector3()), {k: 3, maxY: .04, bend: [['n0', 'x', -.5], ['n1', 'x', -.3]]});
+    const M = milk(ra, () => mouth.at(), {every: .9});
+    say('🍼 ¡Está mamando de las tetas de su mamá! Ponte debajo de la jirafa y mira hacia arriba: ¡verás las gotitas de leche!');
+    ra.playLoop('mamar', .9); calf.act('Mamar', 18, () => { L.stop(); M.stop(); ra.stop('mamar'); busy = ra.busy = false; mom.free = true; rest(mom); calfFollow(); say('🦒 ¡Barriga llena! Ahora la cría quiere jugar.') },
+      [[7, () => say('🍼 La cría de jirafa toma leche varias veces al día, ¡hasta un año! Al nacer ya mide casi 2 metros.')]]);
   }) }, {dist: .15});
 }
 function gallop() {
