@@ -1,5 +1,5 @@
 // Elefante africano en realidad aumentada: maní, balde de agua, ducha con la trompa, bebé que mama.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797267872';
 
 let mom = null, baby = null, momG = null, babyG = null;
 let pile = null, bucket = null, water = 1, busy = false;

@@ -1,5 +1,5 @@
 // Oso polar en realidad aumentada: pescado, se para en dos patas, rueda en la nieve, el osezno mama a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core.js';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797267872';
 
 let mom = null, cub = null, momG = null, cubG = null, fishG = null, busy = false, fish = null, snow = null;
 const say = t => ra.msg(t);

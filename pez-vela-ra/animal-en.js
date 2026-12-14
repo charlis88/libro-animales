@@ -1,8 +1,8 @@
 // Pez vela en realidad aumentada: uno de los peces más rápidos del mundo nada por el aire de tu cuarto como en el mar.
 // Levanta su vela enorme, nada a toda velocidad y caza sardinas: las rodea con la vela alzada y las golpea con su pico.
-import {RA, THREE, rnd} from '../ra-comun/core-en.js';
-import {flyer} from '../ra-comun/vuelo.js';
-import {sea, school} from '../ra-comun/mar.js';
+import {RA, THREE, rnd} from '../ra-comun/core-en.js?v=1797267872';
+import {flyer} from '../ra-comun/vuelo.js?v=1797267872';
+import {sea, school} from '../ra-comun/mar.js?v=1797267872';
 
 let fish = null, fishG = null, sardG = null, busy = false, F = null, S = null, ball = null, deep = false, glow = 0, mats = [], sail = 0;
 const say = t => ra.msg(t);

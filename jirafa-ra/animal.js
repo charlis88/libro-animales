@@ -1,5 +1,5 @@
 // Jirafa en realidad aumentada: hojas de acacia en lo alto (lengua larga), beber abriendo las patas, cría que mama, galope.
-import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js';
+import {RA, THREE, attach, detach, rnd} from '../ra-comun/core.js?v=1797267872';
 
 let mom = null, calf = null, momG, calfG, acaciaG;
 let tree = null, trough = null, busy = false, tongue = null, tongueOut = 0;
