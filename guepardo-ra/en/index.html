@@ -77,7 +77,7 @@ import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 import {liveLang} from '../ra-comun/idioma.js';
 import {narrator} from '../ra-comun/voz.js?v=1';
 import {finder} from '../ra-comun/flecha.js?v=3';
-import {Hands} from '../ra-comun/mano.js?v=1797277601';
+import {Hands} from '../ra-comun/mano.js?v=1797300001';
 const PAGE_LANG='en';
 
 const $=id=>document.getElementById(id);
@@ -485,11 +485,11 @@ async function start8W(){
     await ready;
   }catch(e){return qlFallback("didn't load")}
   let started=false;const tmo=setTimeout(()=>{if(!started)qlFallback("took too long")},25000);
-  const cv=document.createElement('canvas');cv.id='xrcanvas';Object.assign(cv.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh'});
+  const cv=document.createElement('canvas');cv.id='xrcanvas';Object.assign(cv.style,{position:'fixed',left:'0',top:'0'});const fit8=()=>{const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*d);cv.height=Math.round(h*d)};fit8();addEventListener('resize',fit8);addEventListener('orientationchange',()=>setTimeout(fit8,350));
   document.body.insertBefore(cv,$('ui'));
   let last=0;
   XR8.XrController.configure({scale:'absolute'});
-  XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule()].concat(XR8.CameraPixelArray?[XR8.CameraPixelArray.pipelineModule({luminance:false,maxDimension:320})]:[]).concat([{
+  XR8.addCameraPipelineModules([{name:'fullwin',onAttach:fit8,onStart:fit8,onDeviceOrientationChange:()=>setTimeout(fit8,350)},XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule()].concat(XR8.CameraPixelArray?[XR8.CameraPixelArray.pipelineModule({luminance:false,maxDimension:320})]:[]).concat([{
     name:'guepardo',
     onProcessCpu:({processGpuResult})=>{const c=processGpuResult&&processGpuResult.camerapixelarray;if(c&&c.pixels&&hands&&petOn)hands.pixels8(c)},
     onStart:()=>{started=true;clearTimeout(tmo);const xs=XR8.Threejs.xrScene();

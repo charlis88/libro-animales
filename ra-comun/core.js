@@ -5,9 +5,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import * as SkelUtils from 'three/addons/utils/SkeletonUtils.js';
 export {THREE, SkelUtils};
-import {liveLang} from './idioma.js?v=1797282721';
-import {narrator} from './voz.js?v=1797282721';
-import {finder} from './flecha.js?v=1797282721';
+import {liveLang} from './idioma.js?v=1797300001';
+import {narrator} from './voz.js?v=1797300001';
+import {finder} from './flecha.js?v=1797300001';
 const PAGE_LANG = 'es';   // idioma del texto de esta página (la copia en inglés usa 'en')
 
 const $ = id => document.getElementById(id);
@@ -317,12 +317,12 @@ export class RA {
       await this.cfg.ready;
     } catch (e) { return this.qlFallback('no cargó') }
     let started = false; const tmo = setTimeout(() => { if (!started) this.qlFallback('tardó mucho') }, 25000);
-    const cv = document.createElement('canvas'); cv.id = 'xrcanvas'; Object.assign(cv.style, {position: 'fixed', inset: '0', width: '100vw', height: '100vh'});
+    const cv = document.createElement('canvas'); cv.id = 'xrcanvas'; Object.assign(cv.style, {position: 'fixed', left: '0', top: '0'}); const fit8 = () => { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * d); cv.height = Math.round(h * d) }; fit8(); addEventListener('resize', fit8); addEventListener('orientationchange', () => setTimeout(fit8, 350));
     document.body.insertBefore(cv, $('ui'));
     let last = 0; const self = this;
     XR8.XrController.configure({scale: 'absolute'});
     const extra = this.cfg.onCameraPixels && XR8.CameraPixelArray ? [XR8.CameraPixelArray.pipelineModule({luminance: false, maxDimension: 320})] : [];
-    XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), ...extra, {
+    XR8.addCameraPipelineModules([{name: 'fullwin', onAttach: fit8, onStart: fit8, onDeviceOrientationChange: () => setTimeout(fit8, 350)}, XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), ...extra, {
       name: 'animal',
       onStart: () => { started = true; clearTimeout(tmo); const xs = XR8.Threejs.xrScene();
         for (const o of [...self.scene.children]) xs.scene.add(o);

@@ -1,5 +1,5 @@
 // Castor en realidad aumentada: roe un árbol hasta tumbarlo, golpe de cola, las crías maman a su lado.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797282721';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797300001';
 
 let mom = null, momG = null, kitG = null, treeG = null, busy = false, kits = [], tree = null, chips = [];
 const say = t => ra.msg(t);

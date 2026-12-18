@@ -1,7 +1,7 @@
 // PRUEBA: piedritas en el piso; el niño las agarra con la mano (cierra el puño encima) y las lanza (abre la mano al mover el brazo).
 // También con el dedo: toca una piedrita y desliza hacia el castor. Si le da, el castor se asusta y golpea el piso con la cola.
-import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797282721';
-import {Hands} from '../ra-comun/mano.js?v=1797282721';
+import {RA, THREE, rnd} from '../ra-comun/core.js?v=1797300001';
+import {Hands} from '../ra-comun/mano.js?v=1797300001';
 const VER = 'piedras v1';
 
 let mom = null, momG = null, hands = null, stones = [], held = null, hist = [], hits = 0, busy = false, swipe = null;
